@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, AlertTriangle, FileText, Check, X, Eye, PenLine } from "lucide-react";
 import { DropZone }        from "../components/DropZone";
@@ -15,6 +15,13 @@ export function VerificarPage() {
   const [docValido, setDocValido] = useState(false);
   const [error, setError]       = useState("");
   const [viewingDoc, setViewingDoc] = useState(false);
+  const location = useLocation();
+
+  // Desde el historial se llega con el documento ya elegido
+  useEffect(() => {
+    const incoming = (location.state as { doc?: string } | null)?.doc;
+    if (incoming) { setDoc(incoming); setFirmas(null); setError(""); }
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function verificar() {
     if (!doc) { setError("Selecciona un documento PDF."); return; }

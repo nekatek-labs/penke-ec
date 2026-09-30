@@ -7,7 +7,7 @@ export interface HistoryEntry {
   fecha: string;
 }
 
-const MAX = 8;
+const MAX = 200;
 
 export function useHistory() {
   const [entries, setEntries] = useLocalStorage<HistoryEntry[]>("firmaec.history", []);

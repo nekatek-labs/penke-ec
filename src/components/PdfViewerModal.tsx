@@ -8,6 +8,7 @@ import {
   Crosshair, Check, Trash2,
 } from "lucide-react";
 import { IconButton } from "./ui";
+import { StampPreview } from "./StampPreview";
 import { api } from "../lib/api";
 import {
   computeCornerPos, clampToPage,
@@ -34,12 +35,14 @@ interface Props {
   initialStamp?: { pagina: number; left: number; bottom: number } | null;
   /** Si se pasa, pre-selecciona esa esquina al cargar la primera página */
   initialCorner?: Corner;
-  /** Tipo de estampado para mostrar en el overlay (QR, Simple, Avanzada…) */
+  /** Si hay sello, el overlay muestra su vista previa. */
   estampado?: string;
+  /** Nombre del titular para la vista previa del sello. */
+  titular?: string;
 }
 
 export function PdfViewerModal({
-  ruta, onClose, onConfirmPosition, initialStamp, initialCorner, estampado,
+  ruta, onClose, onConfirmPosition, initialStamp, initialCorner, estampado, titular,
 }: Props) {
   const canvasRef     = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
@@ -282,6 +285,7 @@ export function PdfViewerModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pdf-viewer-title"
+        data-fixed-palette
         className="fixed inset-0 z-50 flex flex-col"
         style={{ background: "rgba(15,23,42,0.97)", backdropFilter: "blur(4px)" }}
       >
@@ -443,8 +447,10 @@ export function PdfViewerModal({
               {/* Overlay HTML: no re-renderiza el PDF al mover el sello */}
               {stampScreenRect && (
                 <div
+                  role={positioning ? "img" : undefined}
+                  aria-label={positioning ? "Vista previa del sello. Arrástralo o usa las flechas del teclado para moverlo." : undefined}
                   className={[
-                    "absolute border-2 border-blue-500 bg-blue-500/30 rounded flex flex-col items-center justify-center gap-0.5",
+                    "absolute rounded-sm ring-2 ring-offset-1 ring-blue-500 shadow-lg",
                     positioning ? (dragging ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none",
                   ].join(" ")}
                   style={{
@@ -455,26 +461,9 @@ export function PdfViewerModal({
                   }}
                   onMouseDown={positioning ? handleDragStart : undefined}
                 >
-                  <span
-                    className="text-white font-bold leading-none select-none"
-                    style={{ fontSize: Math.max(8, scale * 8) }}
-                  >
-                    FIRMA DIGITAL
-                  </span>
-                  {estampado && (
-                    <span
-                      className="text-white/60 leading-none select-none"
-                      style={{ fontSize: Math.max(6, scale * 6) }}
-                    >
-                      {estampado}
-                    </span>
-                  )}
-                  <span
-                    className="text-white/50 leading-none select-none"
-                    style={{ fontSize: Math.max(6, scale * 6) }}
-                  >
-                    Firmado mediante Penké
-                  </span>
+                  {estampado
+                    ? <StampPreview width={stampScreenRect.width} height={stampScreenRect.height} titular={titular} />
+                    : <div className="w-full h-full bg-blue-500/20" />}
                 </div>
               )}
             </div>

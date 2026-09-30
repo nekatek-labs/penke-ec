@@ -90,6 +90,7 @@ export function DropZone({ label, accept, value, onChange }: Props) {
     <button
       ref={dropZoneRef}
       type="button"
+      data-dropzone
       onClick={pick}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}

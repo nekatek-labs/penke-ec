@@ -44,6 +44,7 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
           initialStamp={stampPos ? { pagina: stampPos.pagina, left: stampPos.left, bottom: stampPos.bottom } : null}
           initialCorner={pendingCorner}
           estampado={profile.estampado}
+          titular={profile.certTitular || profile.nombre}
         />
       )}
 

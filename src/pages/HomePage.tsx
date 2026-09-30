@@ -132,9 +132,17 @@ export function HomePage() {
 
       {entries.length > 0 && (
         <section aria-labelledby="recientes-titulo" className="space-y-3">
-          <h2 id="recientes-titulo" className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-            <Clock size={15} aria-hidden /> Firmados recientemente
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 id="recientes-titulo" className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+              <Clock size={15} aria-hidden /> Firmados recientemente
+            </h2>
+            {entries.length > 5 && (
+              <button onClick={() => navigate("/historial")}
+                className="text-sm font-medium text-blue-700 hover:text-blue-900 px-2 py-1 rounded-lg hover:bg-blue-50">
+                Ver los {entries.length}
+              </button>
+            )}
+          </div>
           <ul className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
             {entries.slice(0, 5).map((e) => (
               <li key={e.ruta} className="flex items-center gap-3 px-4 py-3">

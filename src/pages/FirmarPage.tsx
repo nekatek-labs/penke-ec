@@ -3,12 +3,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "react-router-dom";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
-  KeyRound, HardDrive, Lock, SlidersHorizontal, Bookmark, Trash2, FolderOpen,
+  KeyRound, HardDrive, SlidersHorizontal, Bookmark, Trash2, FolderOpen,
   ArrowRight, ArrowLeft, CheckCircle2, AlertCircle, Loader2,
   RefreshCw, Search, Check, Plus, ShieldCheck, FolderCheck, X, Pencil,
 } from "lucide-react";
 
 import { DropZone }              from "../components/DropZone";
+import { PasswordInput }         from "../components/ui";
 import { LugarSelector }         from "../components/LugarSelector";
 import { toast }                 from "../components/Toast";
 import { usePresets, claveStoreKey, type Preset } from "../hooks/usePresets";
@@ -217,13 +218,13 @@ function NewProfileForm({ onSave, onCancel }: {
 
                 {cert && !certInfo && (
                   <div className="space-y-2">
-                    <div className="relative">
-                      <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input type="password" value={clave} onChange={(e) => setClave(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && verificarCert()}
-                        placeholder="Contraseña (para verificar)"
-                        className="w-full pl-9 pr-4 rounded-xl border border-slate-200 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-                    </div>
+                    <PasswordInput
+                      label="Contraseña del certificado"
+                      value={clave}
+                      onChange={setClave}
+                      onEnter={verificarCert}
+                      hint="Se usa para leer los datos del certificado; no sale de este equipo."
+                    />
                     {certError && (
                       <div className="flex items-center gap-2 text-red-600 text-xs">
                         <AlertCircle size={12} className="flex-shrink-0" />{certError}
@@ -263,7 +264,7 @@ function NewProfileForm({ onSave, onCancel }: {
                       <p className="text-xs text-slate-400 mt-1">Asegúrate de que el driver está instalado</p>
                     </div>
                     <button onClick={detectTokens} disabled={detecting}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition-colors shadow-sm">
+                      data-fixed-palette className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition-colors shadow-sm">
                       {detecting ? <Loader2 size={13} className="animate-spin" /> : <Search size={13} />}
                       {detecting ? "Detectando..." : "Detectar tokens"}
                     </button>
@@ -531,20 +532,23 @@ export function FirmarPage() {
   const { presets, savePreset, deletePreset, updatePreset } = usePresets();
   const location = useLocation();
   const [initialDoc, setInitialDoc] = useState("");
-  const consumedState = useRef(false);
+  // Cada navegación (location.key) trae su propio estado: perfil, documento o acción
+  const consumedKey = useRef<string | null>(null);
+  const [wizardKey, setWizardKey] = useState(0);
   const [view, setView] = useState<ViewMode>("profiles");
   const [activeProfile,  setActiveProfile]  = useState<Preset | null>(null);
   const [editingProfile, setEditingProfile] = useState<Preset | null>(null);
 
   useEffect(() => {
-    if (consumedState.current || !location.state) return;
-    consumedState.current = true;
+    if (!location.state || consumedKey.current === location.key) return;
+    consumedKey.current = location.key;
     const { profileId, doc: stateDoc, action } = (location.state ?? {}) as {
       profileId?: string; doc?: string; action?: string;
     };
     if (action === "new") { setView("new-profile"); return; }
-    if (!profileId) return;
-    const profile = presets.find((p) => p.id === profileId);
+    // Sin perfil explícito (p. ej. un PDF arrastrado o "Agregar mi firma") se usa el último usado
+    const lastUsed = localStorage.getItem("firmaec.lastProfile");
+    const profile = presets.find((p) => p.id === (profileId ?? lastUsed)) ?? (profileId ? undefined : presets[0]);
     if (!profile) return;
     if (action === "edit") {
       setEditingProfile(profile);
@@ -552,9 +556,10 @@ export function FirmarPage() {
     } else {
       setActiveProfile(profile);
       setInitialDoc(stateDoc ?? "");
+      setWizardKey((k) => k + 1);
       setView("sign");
     }
-  }, [presets, location.state]);
+  }, [presets, location.state, location.key]);
 
   if (view === "new-profile") {
     return (
@@ -585,6 +590,7 @@ export function FirmarPage() {
       <SignWizard
         profile={activeProfile}
         onBack={() => { setActiveProfile(null); setView("profiles"); }}
+        key={wizardKey}
         initialDocument={initialDoc}
       />
     );

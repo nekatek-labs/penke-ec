@@ -2,13 +2,14 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   KeyRound, HardDrive, ArrowRight, ArrowLeft,
-  Lock, ShieldCheck, CheckCircle2, AlertCircle, Loader2,
-  Search, Check, RefreshCw, User, Plus, X,
+  ShieldCheck, CheckCircle2, AlertCircle, Loader2,
+  Search, Check, RefreshCw, User, Plus, X, FolderOpen,
 } from "lucide-react";
 import imagotipo from "../assets/penke-imagotipo.svg";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { DropZone } from "./DropZone";
+import { PasswordInput } from "./ui";
 import { LugarSelector } from "./LugarSelector";
 import { api, type TokenInfo } from "../lib/api";
 import { sessionStore } from "../hooks/useSessionStore";
@@ -16,13 +17,11 @@ import { claveStoreKey, type Preset } from "../hooks/usePresets";
 import { secureStore } from "../lib/secureStore";
 
 type Estampado = "QR" | "";
-type Step = "welcome" | "identity" | "verification" | "preferences" | "save" | "done";
+type Step = "welcome" | "identity" | "verification" | "done";
 
 const STEP_INDEX: Partial<Record<Step, number>> = {
   "identity":     0,
   "verification": 1,
-  "preferences":  2,
-  "save":         3,
 };
 
 interface Props {
@@ -169,27 +168,18 @@ export function CertIdentityCard({ titular, cedula, cargo, validoHasta, emisor }
 // ─── Barra de progreso (4 etapas) ────────────────────────────────────────────
 
 function StepBar({ current }: { current: number }) {
-  const labels = ["Certificado", "Verificación", "Apariencia", "Carpeta"];
+  const labels = ["Tu certificado", "Confirmar"];
   return (
-    <div className="mb-8" aria-label={`Progreso de configuración: etapa ${current + 1} de 4`}>
-      <div className="flex items-center gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={current + 1}>
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={[
-            "h-1 transition-all duration-300 flex-1",
-            i < current  ? "bg-blue-600" :
-            i === current ? "bg-blue-400" :
-                           "bg-slate-200",
-          ].join(" ")} />
-        ))}
-      </div>
-      <div className="grid grid-cols-4 mt-2 text-[11px] text-slate-500">
+    <nav className="mb-8" aria-label={`Configuración: etapa ${current + 1} de ${labels.length}`}>
+      <ol className="flex gap-1.5">
         {labels.map((label, i) => (
-          <span key={label} className={[i === current ? "font-semibold text-blue-700" : "", i === 0 ? "text-left" : i === 3 ? "text-right" : "text-center"].join(" ")}>
-            {label}
-          </span>
+          <li key={label} className="flex-1" aria-current={i === current ? "step" : undefined}>
+            <span className={`block h-1.5 rounded-full ${i <= current ? "bg-blue-600" : "bg-slate-200"}`} aria-hidden />
+            <span className={`block mt-2 text-xs ${i === current ? "font-semibold text-blue-800" : "text-slate-600"}`}>{label}</span>
+          </li>
         ))}
-      </div>
-    </div>
+      </ol>
+    </nav>
   );
 }
 
@@ -269,6 +259,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
       if (recordarClave) {
         secureStore.set(claveStoreKey(cert), clave);
       }
+      void loadDefaultFolder();
       goNext("verification");
     } catch (e) {
       setCertError(e instanceof Error ? e.message : "Contraseña incorrecta o certificado inválido");
@@ -283,6 +274,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
       const t = tokens.find((tk) => tk.alias === selectedAlias);
       if (!t) return;
       setCertInfo({ titular: t.nombre, cedula: t.cedula, cargo: t.cargo ?? undefined, validoHasta: t.validoHasta });
+      void loadDefaultFolder();
       goNext("verification");
     }
   }
@@ -350,7 +342,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }}>
           <p className="text-xl font-semibold text-slate-700">Tu firma digital, auténtica.</p>
           <p className="text-slate-600 mt-2 text-base leading-relaxed max-w-sm mx-auto">
-            Configura tu identidad, el aspecto de la firma y la carpeta donde guardarás tus documentos.
+            Solo necesitas tu certificado digital. En menos de un minuto estarás listo para firmar.
           </p>
         </motion.div>
 
@@ -395,7 +387,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
               </div>
               <div>
                 <p className="text-slate-400">Sello</p>
-                <p className="font-medium text-slate-700">{saved.estampado || "Sin sello"}</p>
+                <p className="font-medium text-slate-700">{saved.estampado ? "Sello Penké" : "Sin sello"}</p>
               </div>
               <div className="col-span-2">
                 <p className="text-slate-400">Destino</p>
@@ -438,7 +430,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
 
         <StepBar current={stepIdx} />
         <div>
-          <p className="text-xs font-semibold text-blue-500 uppercase tracking-widest mb-1">Etapa 1 de 4</p>
+          <p className="text-xs font-semibold text-blue-700 uppercase tracking-widest mb-1">Etapa 1 de 2</p>
           <h2 className="text-xl font-bold text-slate-800">Tu identidad digital</h2>
           <p className="text-sm text-slate-400 mt-1">¿Cómo tienes el certificado?</p>
         </div>
@@ -485,17 +477,14 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
                 {cert && (
                   <motion.div key="clave" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }} className="space-y-3">
-                    <div className="relative">
-                      <Lock size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="password"
-                        value={clave}
-                        onChange={(e) => setClave(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && clave && !verifying && advanceIdentity()}
-                        placeholder="Contraseña del certificado"
-                        autoFocus
-                        className="w-full pl-10 pr-4 rounded-xl border-2 border-slate-200 focus:border-blue-400 py-3.5 text-sm font-medium focus:outline-none transition-colors bg-white" />
-                    </div>
+                    <PasswordInput
+                      label="Contraseña del certificado"
+                      value={clave}
+                      onChange={setClave}
+                      onEnter={() => clave && !verifying && advanceIdentity()}
+                      autoFocus
+                      hint="La contraseña solo se usa en este equipo para abrir tu certificado."
+                    />
 
                     {certError && (
                       <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
@@ -538,7 +527,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
                     </p>
                   )}
                   <button onClick={detectTokens} disabled={detecting}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition-colors">
+                    data-fixed-palette className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition-colors">
                     {detecting ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
                     {detecting ? "Detectando…" : "Detectar tokens"}
                   </button>
@@ -590,17 +579,25 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
     </AnimatePresence>
   );
 
-  // ── Etapa 2: Verificación ─────────────────────────────────────────────────────
-  if (step === "verification") return (
+  // ── Etapa 2: Confirmar ────────────────────────────────────────────────────────
+  async function elegirCarpeta() {
+    const selected = await openDialog({ directory: true, multiple: false });
+    if (selected && typeof selected === "string") setCarpetaDestino(selected);
+  }
+
+  const displayFolder = carpetaDestino || defaultFolder;
+  const destino = displayFolder ? `${displayFolder}\\Penké Firmas` : "Documentos\\Penké Firmas";
+
+  return (
     <AnimatePresence custom={dir} mode="wait">
       <motion.div key="verification" custom={dir} variants={slide} initial="enter" animate="center" exit="exit"
         transition={{ duration: 0.2 }} className="max-w-md mx-auto space-y-5">
 
         <StepBar current={stepIdx} />
         <div>
-          <p className="text-xs font-semibold text-blue-500 uppercase tracking-widest mb-1">Etapa 2 de 4</p>
-          <h2 className="text-xl font-bold text-slate-800">Tu firma digital</h2>
-          <p className="text-sm text-slate-400 mt-1">Confirma que estos datos son correctos</p>
+          <p className="text-xs font-semibold text-blue-700 uppercase tracking-widest mb-1">Etapa 2 de 2</p>
+          <h2 className="text-xl font-bold text-slate-800">Confirma y crea tu perfil</h2>
+          <p className="text-sm text-slate-600 mt-1">Revisa que los datos de tu certificado sean correctos.</p>
         </div>
 
         {certInfo && (
@@ -613,218 +610,81 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
           />
         )}
 
-        <div className="flex gap-3 pt-1">
-          <button onClick={() => goBack("identity")}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-500 hover:bg-slate-50 flex items-center gap-1.5 transition-colors">
-            <ArrowLeft size={14} /> Elegir otro
-          </button>
-          <button onClick={() => goNext("preferences")}
-            className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm">
-            Esta información es correcta <ArrowRight size={14} />
-          </button>
-        </div>
-      </motion.div>
-    </AnimatePresence>
-  );
-
-  // ── Etapa 3: Preferencias ─────────────────────────────────────────────────────
-  if (step === "preferences") return (
-    <AnimatePresence custom={dir} mode="wait">
-      <motion.div key="preferences" custom={dir} variants={slide} initial="enter" animate="center" exit="exit"
-        transition={{ duration: 0.2 }} className="max-w-md mx-auto space-y-6">
-
-        <StepBar current={stepIdx} />
         <div>
-          <p className="text-xs font-semibold text-blue-500 uppercase tracking-widest mb-1">Etapa 3 de 4</p>
-          <h2 className="text-xl font-bold text-slate-800">Preferencias de firma</h2>
-          <p className="text-sm text-slate-400 mt-1">Elige el tipo de sello y los datos del perfil</p>
+          <label htmlFor="nombre-perfil" className="text-sm font-medium text-slate-700 block mb-1.5">Nombre del perfil</label>
+          <input id="nombre-perfil" type="text" value={nombre} onChange={(e) => setNombre(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && nombre.trim() && saveAndFinish()}
+            placeholder="Mi firma, Gerencia, Personal…"
+            className="w-full h-11 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 px-4 text-sm focus:outline-none" />
+          <p className="text-xs text-slate-600 mt-1.5">Te ayuda a distinguirlo si tienes más de un certificado.</p>
         </div>
 
-        {/* Tipo de sello */}
-        <div>
-          <p className="text-sm font-medium text-slate-700 mb-3">¿Cómo se verá tu firma?</p>
-          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Tipo de sello en el documento">
-            {STAMP_OPTIONS.map(({ value, label, desc, recommended, Preview }) => {
-              const selected = estampado === value;
-              return (
-                <button key={value} onClick={() => setEstampado(value)}
-                  className={[
-                    "relative flex flex-col items-center text-center rounded-xl border-2 p-4 transition-all",
-                    selected
-                      ? "border-blue-500 bg-blue-50 shadow-md shadow-blue-100"
-                      : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm",
-                  ].join(" ")}
-                  role="radio"
-                  aria-checked={selected}
-                  aria-label={`${label}: ${desc}`}>
-
-                  {recommended && (
-                    <span className="absolute top-2 left-2 text-[9px] font-bold uppercase tracking-wide text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded-full">
-                      Recomendado
-                    </span>
-                  )}
-                  {selected && (
-                    <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
-                      transition={{ type: "spring", stiffness: 300 }}
-                      className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-                      <Check size={10} className="text-white" />
-                    </motion.div>
-                  )}
-
-                  <div className="w-16 h-20 mb-3 mt-1">
-                    <Preview />
-                  </div>
-                  <p className={`text-sm font-semibold leading-tight ${selected ? "text-blue-700" : "text-slate-800"}`}>
-                    {label}
-                  </p>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-tight">{desc}</p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Localización */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-700">¿Desde dónde firmas?</p>
-          <p className="text-xs text-slate-400">Aparecerá como localización en el sello del documento</p>
-          <LugarSelector value={lugar} onChange={setLugar} />
-        </div>
-
-        {/* Nombre del perfil */}
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-700">Nombre del perfil</p>
-          <input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && nombre.trim() && goNext("save")}
-            placeholder="Mi firma, Aprobación, Gerencia…"
-            className="w-full rounded-xl border-2 border-slate-200 focus:border-blue-400 px-4 py-3 text-sm font-medium focus:outline-none transition-colors placeholder:font-normal" />
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span>Vista previa:</span>
-            <span className="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-medium">
-              {nombre.trim() || "Mi firma"}
+        <details className="group rounded-xl border border-slate-200 bg-white">
+          <summary className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer list-none rounded-xl hover:bg-slate-50">
+            <span>
+              <span className="text-sm font-medium text-slate-800 block">Personalizar (opcional)</span>
+              <span className="text-xs text-slate-600 block mt-0.5">
+                {estampado ? "Sello Penké" : "Sin sello"} · {lugar} · {destino}
+              </span>
             </span>
-          </div>
-        </div>
+            <ArrowRight size={16} className="text-slate-500 transition-transform group-open:rotate-90 flex-shrink-0" aria-hidden />
+          </summary>
 
-        <div className="flex gap-3">
-          <button onClick={() => goBack("verification")}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-500 hover:bg-slate-50 flex items-center gap-1.5 transition-colors">
-            <ArrowLeft size={14} /> Atrás
-          </button>
-          <button
-            onClick={() => { if (nombre.trim()) { loadDefaultFolder(); goNext("save"); } }}
-            disabled={!nombre.trim()}
-            className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-sm">
-            Continuar <ArrowRight size={14} />
-          </button>
-        </div>
-      </motion.div>
-    </AnimatePresence>
-  );
-
-  // ── Etapa 4: Guardado ─────────────────────────────────────────────────────────
-  async function elegirCarpeta() {
-    const selected = await openDialog({ directory: true, multiple: false });
-    if (selected && typeof selected === "string") setCarpetaDestino(selected);
-  }
-
-  const displayFolder = carpetaDestino || defaultFolder;
-
-  return (
-    <AnimatePresence custom={dir} mode="wait">
-      <motion.div key="save" custom={dir} variants={slide} initial="enter" animate="center" exit="exit"
-        transition={{ duration: 0.2 }} className="max-w-md mx-auto space-y-5">
-
-        <StepBar current={stepIdx} />
-        <div>
-          <p className="text-xs font-semibold text-blue-500 uppercase tracking-widest mb-1">Etapa 4 de 4</p>
-          <h2 className="text-xl font-bold text-slate-800">¿Dónde guardar tus documentos firmados?</h2>
-          <p className="text-sm text-slate-400 mt-1">
-            Cada vez que firmes, el PDF firmado se guardará aquí.
-          </p>
-        </div>
-
-        {/* Opciones de carpeta */}
-        <div className="space-y-3">
-          {/* Opción 1: carpeta predeterminada */}
-          <button
-            onClick={() => setCarpetaDestino("")}
-            className={[
-              "w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border-2 text-left transition-all",
-              !carpetaDestino
-                ? "border-blue-400 bg-blue-50"
-                : "border-slate-200 hover:border-slate-300",
-            ].join(" ")}
-          >
-            <div className={`w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center transition-colors ${!carpetaDestino ? "border-blue-500 bg-blue-500" : "border-slate-300"}`}>
-              {!carpetaDestino && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-            </div>
-            <div className="min-w-0">
-              <p className={`text-sm font-semibold ${!carpetaDestino ? "text-blue-700" : "text-slate-700"}`}>
-                Guardar en Documentos
-              </p>
-              <p className="text-xs text-slate-400 font-mono truncate mt-0.5">
-                {defaultFolder ? `${defaultFolder}/Penké Firmas` : "Documentos/Penké Firmas"}
-              </p>
-            </div>
-          </button>
-
-          {/* Opción 2: elegir carpeta */}
-          {carpetaDestino ? (
-            <div className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border-2 border-blue-400 bg-blue-50">
-              <div className="w-4 h-4 rounded-full border-2 border-blue-500 bg-blue-500 flex-shrink-0 flex items-center justify-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-white" />
+          <div className="px-4 pb-4 pt-1 space-y-5 border-t border-slate-100">
+            <fieldset>
+              <legend className="text-sm font-medium text-slate-700 mb-2 mt-3">¿Cómo se verá tu firma?</legend>
+              <div className="grid grid-cols-2 gap-3" role="radiogroup">
+                {STAMP_OPTIONS.map(({ value, label, desc, Preview }) => {
+                  const selected = estampado === value;
+                  return (
+                    <button key={value} type="button" onClick={() => setEstampado(value)} role="radio" aria-checked={selected}
+                      className={[
+                        "flex flex-col items-center text-center rounded-xl border-2 p-3 transition-colors cursor-pointer",
+                        selected ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white hover:border-slate-300",
+                      ].join(" ")}>
+                      <div className="w-12 h-16 mb-2"><Preview /></div>
+                      <span className={`text-sm font-semibold ${selected ? "text-blue-800" : "text-slate-800"}`}>{label}</span>
+                      <span className="text-xs text-slate-600 mt-0.5 leading-tight">{desc}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-blue-700">Elegir otra carpeta</p>
-                <p className="text-xs text-slate-600 font-mono truncate mt-0.5">{carpetaDestino}/Penké Firmas</p>
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <button onClick={elegirCarpeta}
-                  className="text-xs text-blue-600 hover:text-blue-800 px-2 py-1 rounded-lg hover:bg-blue-100 transition-colors">
+            </fieldset>
+
+            <div>
+              <p className="text-sm font-medium text-slate-700 mb-1">¿Desde dónde firmas?</p>
+              <p className="text-xs text-slate-600 mb-2">Se registra como lugar de la firma.</p>
+              <LugarSelector value={lugar} onChange={setLugar} />
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-slate-700 mb-2">¿Dónde guardar los PDF firmados?</p>
+              <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                <FolderOpen size={16} className="text-slate-600 flex-shrink-0" aria-hidden />
+                <p className="text-xs font-mono text-slate-700 truncate flex-1" title={destino}>{destino}</p>
+                <button type="button" onClick={elegirCarpeta}
+                  className="text-xs font-medium text-blue-700 hover:text-blue-900 px-2 py-1.5 rounded-lg hover:bg-blue-50 flex-shrink-0">
                   Cambiar
                 </button>
-                <button onClick={() => setCarpetaDestino("")}
-                  className="p-1 text-slate-400 hover:text-red-400 rounded-lg hover:bg-red-50 transition-colors">
-                  <X size={14} />
-                </button>
+                {carpetaDestino && (
+                  <button type="button" onClick={() => setCarpetaDestino("")} aria-label="Volver a Documentos"
+                    className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-red-700 rounded-lg hover:bg-red-50 flex-shrink-0">
+                    <X size={14} aria-hidden />
+                  </button>
+                )}
               </div>
             </div>
-          ) : (
-            <button
-              onClick={elegirCarpeta}
-              className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 text-left transition-all"
-            >
-              <div className="w-4 h-4 rounded-full border-2 border-slate-300 flex-shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-700">Elegir otra carpeta</p>
-                <p className="text-xs text-slate-400 mt-0.5">Seleccionar ubicación personalizada</p>
-              </div>
-            </button>
-          )}
-        </div>
-
-        {/* Resumen previo */}
-        <div className="bg-slate-50 rounded-xl border border-slate-100 p-4 space-y-2 text-xs">
-          <p className="font-medium text-slate-700">Resumen del perfil:</p>
-          <div className="space-y-1 text-slate-500">
-            <p><span className="font-medium text-slate-600">Nombre:</span> {nombre.trim() || "Mi firma"}</p>
-            <p><span className="font-medium text-slate-600">Certificado:</span> {certInfo?.titular || "—"}</p>
-            <p><span className="font-medium text-slate-600">Sello:</span> {estampado || "Sin sello"}</p>
-            <p><span className="font-medium text-slate-600">Destino:</span>{" "}
-              <span className="font-mono">{displayFolder ? `${displayFolder}/Penké Firmas` : "Documentos/Penké Firmas"}</span>
-            </p>
           </div>
-        </div>
+        </details>
 
         <div className="flex gap-3 pt-1">
-          <button onClick={() => goBack("preferences")}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-500 hover:bg-slate-50 flex items-center gap-1.5 transition-colors">
-            <ArrowLeft size={14} /> Atrás
+          <button onClick={() => goBack("identity")}
+            className="px-4 h-11 rounded-xl border border-slate-300 text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors">
+            <ArrowLeft size={14} aria-hidden /> Otro certificado
           </button>
-          <button onClick={saveAndFinish}
-            className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm">
-            Crear perfil <ArrowRight size={14} />
+          <button onClick={saveAndFinish} disabled={!nombre.trim()}
+            className="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors shadow-sm">
+            Crear perfil <ArrowRight size={14} aria-hidden />
           </button>
         </div>
       </motion.div>

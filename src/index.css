@@ -33,13 +33,116 @@
   --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 
+/* Modo oscuro por clase en <html> (ver src/hooks/useTheme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * ── Tema oscuro ────────────────────────────────────────────────────────────
+ * En vez de duplicar cada clase con dark:, se remapea la paleta:
+ *  - slate se invierte (fondos claros → oscuros, textos oscuros → claros),
+ *    calibrado para que el texto secundario mantenga ≥ 4.5:1 sobre #0f172a;
+ *  - los tintes 50–200 de azul/verde/ámbar/rojo pasan a tonos oscuros;
+ *  - los textos 600–900 de esos colores se aclaran con reglas explícitas,
+ *    porque blue-600/700 también son el fondo de los botones primarios.
+ * Las zonas que ya son oscuras (menú lateral, visor de PDF) llevan
+ * data-fixed-palette y conservan los valores originales.
+ */
+.dark {
+  color-scheme: dark;
+  --color-bg: #0b1120;
+  --color-surface: #0f172a;
+
+  --color-slate-50:  #172033;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #a3b1c4;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+  --color-slate-950: #ffffff;
+
+  --color-blue-50:  #0f1f3d;
+  --color-blue-100: #16295a;
+  --color-blue-200: #1e3a8a;
+  --color-green-50:  #0b2a1a;
+  --color-green-100: #0f3a24;
+  --color-green-200: #14532d;
+  --color-emerald-50: #062a24;
+  --color-amber-50:  #2a1d06;
+  --color-amber-100: #3a2807;
+  --color-amber-200: #78350f;
+  --color-amber-300: #92400e;
+  --color-yellow-50:  #2a2306;
+  --color-yellow-200: #713f12;
+  --color-red-50:  #2d0f12;
+  --color-red-100: #451a1e;
+  --color-red-200: #7f1d1d;
+}
+
+/* Zonas diseñadas oscuras: paleta original */
+.dark [data-fixed-palette] {
+  color-scheme: dark;
+  --color-slate-50:  #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-blue-50:  #eff6ff;
+  --color-blue-100: #dbeafe;
+  --color-blue-200: #bfdbfe;
+}
+
+/* Superficies blancas → tarjeta oscura (bg-white/10 etc. del menú no cambian) */
+.dark .bg-white:not([data-fixed-palette] *) { background-color: var(--color-surface); }
+.dark .bg-white\/60:not([data-fixed-palette] *),
+.dark .bg-white\/70:not([data-fixed-palette] *),
+.dark .bg-white\/85:not([data-fixed-palette] *),
+.dark .bg-white\/90:not([data-fixed-palette] *),
+.dark .bg-white\/95:not([data-fixed-palette] *) { background-color: rgb(15 23 42 / 0.92); }
+.dark .hover\:bg-white:hover:not([data-fixed-palette] *) { background-color: #1e293b; }
+.dark .shadow-sm, .dark .shadow-md, .dark .shadow-lg, .dark .shadow-xl { --tw-shadow-color: rgb(0 0 0 / 0.5); }
+
+/* Textos de color sobre fondos oscuros */
+.dark :not([data-fixed-palette] *).text-blue-600,
+.dark :not([data-fixed-palette] *).text-blue-700,
+.dark :not([data-fixed-palette] *).hover\:text-blue-700:hover,
+.dark :not([data-fixed-palette] *).group-hover\:text-blue-700 { color: #93c5fd; }
+.dark :not([data-fixed-palette] *).text-blue-800,
+.dark :not([data-fixed-palette] *).text-blue-900,
+.dark :not([data-fixed-palette] *).hover\:text-blue-900:hover { color: #bfdbfe; }
+.dark :not([data-fixed-palette] *).text-green-600,
+.dark :not([data-fixed-palette] *).text-green-700 { color: #86efac; }
+.dark :not([data-fixed-palette] *).text-green-800 { color: #bbf7d0; }
+.dark :not([data-fixed-palette] *).text-amber-700,
+.dark :not([data-fixed-palette] *).text-amber-800 { color: #fcd34d; }
+.dark :not([data-fixed-palette] *).text-amber-900 { color: #fde68a; }
+.dark :not([data-fixed-palette] *).text-yellow-700,
+.dark :not([data-fixed-palette] *).text-yellow-800 { color: #fde047; }
+.dark :not([data-fixed-palette] *).text-red-600,
+.dark :not([data-fixed-palette] *).text-red-700,
+.dark :not([data-fixed-palette] *).hover\:text-red-700:hover { color: #fca5a5; }
+.dark :not([data-fixed-palette] *).text-red-800 { color: #fecaca; }
+
+/* Fondo degradado del onboarding */
+.dark .from-slate-50.via-white.to-blue-50 { background-image: linear-gradient(to bottom right, #0b1120, #0f172a, #0f1f3d); }
+.dark .from-green-50.to-emerald-50 { background-image: linear-gradient(to bottom right, #0b2a1a, #062a24); }
+
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
   font-family: var(--font-sans);
   background: var(--color-bg);
-  color: #334155;
+  color: var(--color-slate-700);
   -webkit-font-smoothing: antialiased;
 }
 

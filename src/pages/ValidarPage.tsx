@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShieldCheck, ShieldX, ShieldAlert, HelpCircle,
@@ -19,6 +19,13 @@ export function ValidarPage() {
   const [loading, setLoading] = useState(false);
   const [data, setData]       = useState<ValidarResponse | null>(null);
   const [error, setError]     = useState("");
+  const location = useLocation();
+
+  // Un .p12 soltado sobre la ventana llega por navegación
+  useEffect(() => {
+    const incoming = (location.state as { cert?: string } | null)?.cert;
+    if (incoming) { setCert(incoming); setData(null); setError(""); }
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function validar() {
     if (!cert || !clave) { setError("Selecciona el certificado e ingresa la contraseña."); return; }
