@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
 import * as pdfjsLib from "pdfjs-dist";
 import { invoke } from "@tauri-apps/api/core";
 import { X, ZoomIn, ZoomOut, Loader2, Check, Maximize, MoveHorizontal, Minus, Plus, AlertTriangle, CopyPlus } from "lucide-react";
@@ -582,7 +583,9 @@ export function PdfViewerModal({
   const qrPequeno = !!stamp && stamp.scale < STAMP_QR_WARN_SCALE;
   const haySolape = solapados.size > 0;
 
-  return (
+  // En un portal: dentro de la transición de página (que usa transform) "fixed"
+  // se mide contra ese contenedor y el visor no cubría toda la ventana.
+  return createPortal(
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
@@ -809,6 +812,7 @@ export function PdfViewerModal({
           </div>
         </div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
