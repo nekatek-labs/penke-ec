@@ -7,6 +7,7 @@ import ec.gob.firmadigital.api.routes.PlacementInfoRoute;
 import ec.gob.firmadigital.api.routes.TokensRoute;
 import ec.gob.firmadigital.api.routes.ValidarRoute;
 import ec.gob.firmadigital.api.routes.VerificarRoute;
+import ec.gob.firmadigital.service.VerificationRegistry;
 import io.javalin.Javalin;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -105,7 +106,10 @@ public class BackendServer {
         });
         app.get("/tokens", new TokensRoute());
 
-        app.post("/firmar",                    new FirmarRoute());
+        VerificationRegistry verificaciones = VerificationRegistry.fromEnvironment();
+        verificaciones.iniciarReintentos();
+
+        app.post("/firmar",                    new FirmarRoute(verificaciones));
         app.post("/pdf/placement-info",       new PlacementInfoRoute());
         app.post("/pdf/inspect-signatures",   new InspectSignaturesRoute());
         app.post("/verificar",                new VerificarRoute());

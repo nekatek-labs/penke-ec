@@ -16,6 +16,8 @@ export interface Preset {
   certCedula?: string;
   certValidoHasta?: string;
   recordarClave?: boolean;
+  /** QR con enlace a penke.nekateklabs.com/v/… (publica los datos del sello). Si no, QR con texto. */
+  qrVerificable?: boolean;
   /** Carpeta base donde se creará {carpetaBaseUsuario}/Penké Firmas/{nombre}_penke.pdf */
   carpetaBaseUsuario?: string;
   /** @deprecated Usar carpetaBaseUsuario */

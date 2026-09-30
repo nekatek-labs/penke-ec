@@ -408,6 +408,7 @@ function EditProfileForm({ profile, onSave, onCancel }: {
   const [lugar,    setLugar]    = useState(profile.lugar);
   const [estampado, setEstampado] = useState<Estampado>((profile.estampado as Estampado) || "QR");
   const [carpetaBaseUsuario, setCarpetaBaseUsuario] = useState(profile.carpetaBaseUsuario || "");
+  const [qrVerificable, setQrVerificable] = useState(profile.qrVerificable ?? false);
 
   async function elegirCarpeta() {
     const selected = await openDialog({ directory: true, multiple: false });
@@ -416,7 +417,7 @@ function EditProfileForm({ profile, onSave, onCancel }: {
 
   function save() {
     if (!nombre.trim()) { toast("Ingresa un nombre para el perfil", "error"); return; }
-    onSave({ nombre: nombre.trim(), razon, lugar, estampado, carpetaBaseUsuario: carpetaBaseUsuario || undefined });
+    onSave({ nombre: nombre.trim(), razon, lugar, estampado, carpetaBaseUsuario: carpetaBaseUsuario || undefined, qrVerificable });
   }
 
   const certName = (profile.tipoFirma ?? "archivo") === "token"
@@ -484,6 +485,20 @@ function EditProfileForm({ profile, onSave, onCancel }: {
             <LugarSelector value={lugar} onChange={setLugar} />
           </div>
         </div>
+        {estampado && (
+          <label className="flex items-start gap-3 pt-1 cursor-pointer">
+            <input type="checkbox" checked={qrVerificable} onChange={(e) => setQrVerificable(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-400" />
+            <span>
+              <span className="text-sm font-medium text-slate-700 block">QR verificable en línea</span>
+              <span className="text-xs text-slate-500 block mt-0.5 leading-relaxed">
+                El QR abrirá una página en penke.nekateklabs.com donde cualquiera que lo escanee verá tu nombre,
+                cargo, empresa y RUC (o los 4 últimos dígitos de tu cédula) y la fecha de firma, y podrá comprobar
+                que el PDF no fue modificado. Si lo desactivas, el QR contiene esos datos en texto, sin conexión.
+              </span>
+            </span>
+          </label>
+        )}
       </div>
 
       {/* Carpeta de destino */}

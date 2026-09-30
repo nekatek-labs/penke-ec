@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  CheckCircle2, AlertCircle, FileText, FolderOpen, ArrowRight, ArrowLeft, Files,
+  CheckCircle2, AlertCircle, FileText, FolderOpen, ArrowRight, ArrowLeft, Files, QrCode,
 } from "lucide-react";
 import { PdfViewerModal }  from "../PdfViewerModal";
 import { PdfThumbnail }    from "../PdfThumbnail";
@@ -147,6 +147,29 @@ export function StepResult({ result, onSignAnother, onBack }: Props) {
             </p>
           </div>
         </div>
+
+        {response.verificacion && (
+          <div className="mb-4 rounded-xl border border-green-200 bg-white/60 px-4 py-3 flex items-center gap-3">
+            <QrCode size={18} className="text-green-600 flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold text-slate-700">
+                {response.verificacion.estado === "registrado"
+                  ? "QR verificable publicado"
+                  : "QR verificable pendiente de publicar"}
+              </p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {response.verificacion.estado === "registrado"
+                  ? response.verificacion.url
+                  : "Sin conexión al firmar: Penké lo publicará automáticamente en cuanto haya internet."}
+              </p>
+            </div>
+            <button
+              onClick={() => { copyPath(response.verificacion!.url); toast("Enlace copiado", "success"); }}
+              className="text-xs font-semibold text-green-700 hover:text-green-900 flex-shrink-0 transition-colors">
+              Copiar enlace
+            </button>
+          </div>
+        )}
 
         <div role="button" tabIndex={0}
           onClick={() => setShowViewer(true)}

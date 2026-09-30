@@ -65,6 +65,15 @@ export interface FirmarRequest {
   stampBottom?: number;
   /** Carpeta base donde se creará {carpetaBaseUsuario}/Penké Firmas/{nombre}_penke.pdf */
   carpetaBaseUsuario?: string;
+  /** Solo motor Penke: QR con URL de verificación en lugar de texto. */
+  qrVerificable?: boolean;
+}
+
+export interface Verificacion {
+  id: string;
+  url: string;
+  /** "pendiente": sin conexión al firmar; la app lo reintenta en segundo plano. */
+  estado: "registrado" | "pendiente";
 }
 
 export interface PlacementUsed {
@@ -87,6 +96,10 @@ export interface FirmarResponse {
   backendBuildId?: string;
   /** Posición efectiva del sello (solo cuando hay estampado visible). Útil para calibración. */
   placementUsed?: PlacementUsed;
+  /** Motor que firmó: "firmaec" o "penke". */
+  motor?: string;
+  /** Presente cuando el sello lleva QR verificable. */
+  verificacion?: Verificacion;
 }
 
 export interface PlacementInfoRequest {

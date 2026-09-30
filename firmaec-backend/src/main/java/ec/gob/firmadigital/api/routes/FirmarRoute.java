@@ -15,6 +15,7 @@ import ec.gob.firmadigital.service.CertProfile;
 import ec.gob.firmadigital.service.CmsSignatureSigner;
 import ec.gob.firmadigital.service.PenkeSigner;
 import ec.gob.firmadigital.service.PenkeStampPainter;
+import ec.gob.firmadigital.service.VerificationRegistry;
 import ec.gob.firmadigital.utils.PropertiesUtils;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
@@ -34,6 +35,7 @@ import com.itextpdf.io.font.constants.StandardFonts;
 import com.itextpdf.kernel.colors.ColorConstants;
 
 import java.awt.Point;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -141,21 +143,29 @@ public class FirmarRoute implements Handler {
         }
     }
 
+    /** PDF firmado y, si el QR es verificable, el registro publicado para /v/&lt;id&gt;. */
+    private record FirmaPenke(byte[] pdf, String verificacionId, String verificacionUrl,
+                              VerificationRegistry.Estado verificacionEstado) {}
+
     /** Motor propio (PDFBox): la procedencia Penké va dentro del sello. */
-    private static byte[] firmarConPenke(
+    private FirmaPenke firmarConPenke(
         KeyStore ks, String alias, char[] password, X509Certificate cert, Path documento, String estampado,
-        int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion
+        int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion, boolean qrVerificable
     ) throws Exception {
         PrivateKey key = (PrivateKey) ks.getKey(alias, password);
         Certificate[] chain = ks.getCertificateChain(alias);
         if (chain == null || chain.length == 0) chain = new Certificate[]{ cert };
+        CmsSignatureSigner cms = new CmsSignatureSigner(key, chain);
 
         CertProfile perfil = CertProfile.from(cert);
         ZonedDateTime ahora = ZonedDateTime.now();
-        PenkeSigner.StampPainter painter = (estampado != null && !estampado.isBlank())
+        String fechaIso = ahora.truncatedTo(ChronoUnit.SECONDS).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        boolean conSello = estampado != null && !estampado.isBlank();
+        // El id se decide antes de firmar porque la URL va dentro del sello firmado
+        String id = conSello && qrVerificable ? VerificationRegistry.nuevoId() : null;
+        PenkeSigner.StampPainter painter = conSello
             ? new PenkeStampPainter(perfil, ahora.format(FECHA_SELLO),
-                PenkeStampPainter.qrTexto(perfil, ahora.truncatedTo(ChronoUnit.SECONDS)
-                    .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)))
+                id != null ? verificaciones.url(id) : PenkeStampPainter.qrTexto(perfil, fechaIso))
             : null;
 
         PenkeSigner.Request request = new PenkeSigner.Request(
@@ -163,7 +173,18 @@ public class FirmarRoute implements Handler {
             pagina, stampLeft, stampBottom, SigningEngine.PENKE.widthPt, SigningEngine.PENKE.heightPt,
             painter
         );
-        return new PenkeSigner(new CmsSignatureSigner(key, chain)).sign(documento, request);
+        byte[] pdf = new PenkeSigner(cms).sign(documento, request);
+        if (id == null) return new FirmaPenke(pdf, null, null, null);
+
+        byte[] registro = VerificationRegistry.registro(id, pdf, fechaIso, perfil, cert.getSerialNumber().toString(16));
+        byte[] firmaRegistro = cms.sign(new ByteArrayInputStream(registro));
+        return new FirmaPenke(pdf, id, verificaciones.url(id), verificaciones.registrar(id, registro, firmaRegistro));
+    }
+
+    private final VerificationRegistry verificaciones;
+
+    public FirmarRoute(VerificationRegistry verificaciones) {
+        this.verificaciones = verificaciones;
     }
 
     private static final DateTimeFormatter FECHA_SELLO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss 'UTC'xxx");
@@ -184,6 +205,9 @@ public class FirmarRoute implements Handler {
         // Motor de firma: "firmaec" (librería oficial, por defecto) o "penke" (PDFBox, en pruebas)
         String motorId        = str(body, "motor", null);
         SigningEngine motor   = SigningEngine.fromId(motorId);
+        // QR con URL de verificación (publica un registro con los datos del sello); si no, QR con texto
+        boolean qrVerificable = Boolean.parseBoolean(str(body, "qrVerificable",
+            String.valueOf("true".equalsIgnoreCase(System.getenv("PENKE_QR_VERIFICABLE")))));
         int    pagina      = num(body, "pagina", 1);
         // stampLeft/stampBottom: lower-left en coords PDF (fronted siempre envía lower-left)
         int    stampLeft   = num(body, "stampLeft",   0);
@@ -301,9 +325,12 @@ public class FirmarRoute implements Handler {
         }
 
         char[] password = (clave != null && !clave.isEmpty()) ? clave.toCharArray() : null;
-        byte[] firmado = motor == SigningEngine.PENKE
+        FirmaPenke firmaPenke = motor == SigningEngine.PENKE
             ? firmarConPenke(ks, alias, password, cert, doc.toPath(), estampado,
-                pagina, stampLeft, stampBottom, razonFirma, localizacion)
+                pagina, stampLeft, stampBottom, razonFirma, localizacion, qrVerificable)
+            : null;
+        byte[] firmado = firmaPenke != null
+            ? firmaPenke.pdf()
             : firmarConFirmaEc(ks, alias, password, doc.toPath(), estampado,
                 pagina, stampLeft, stampBottom, razonFirma, localizacion);
 
@@ -377,6 +404,13 @@ public class FirmarRoute implements Handler {
         resp.put("cedula",         datos != null ? datos.getCedula() : "");
         resp.put("backendBuildId", BuildInfo.BUILD_ID);
         resp.put("motor",          motor.id);
+        if (firmaPenke != null && firmaPenke.verificacionId() != null) {
+            resp.put("verificacion", Map.of(
+                "id",     firmaPenke.verificacionId(),
+                "url",    firmaPenke.verificacionUrl(),
+                "estado", firmaPenke.verificacionEstado().name().toLowerCase()
+            ));
+        }
 
         // Leer el /Rect real del campo de firma que acaba de crearse en el PDF
         if (estampado != null && !estampado.isBlank()) {
