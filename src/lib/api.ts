@@ -131,6 +131,8 @@ export interface PlacementInfoResponse {
 export interface Firma {
   cedula: string; firmante: string; entidad: string;
   fecha: string; estado: "valida" | "invalida"; razon: string;
+  /** Motivo si la firma no es válida o advertencia (p. ej. revocación no consultada). */
+  aviso?: string;
 }
 export interface VerificarResponse { firmas: Firma[]; docValido: boolean; }
 

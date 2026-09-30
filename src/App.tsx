@@ -11,10 +11,13 @@ import { ValidarPage }      from "./pages/ValidarPage";
 import { usePresets }       from "./hooks/usePresets";
 import { useAppUpdater }   from "./hooks/useAppUpdater";
 import { AppUpdater }      from "./components/AppUpdater";
+import { ErrorBoundary }   from "./components/ErrorBoundary";
 
 function AnimatedRoutes() {
   const location = useLocation();
+  const navigate = useNavigate();
   return (
+    <ErrorBoundary resetKey={location.pathname} onGoHome={() => navigate("/")}>
     <AnimatePresence mode="wait">
       <motion.div
         key={location.pathname}
@@ -31,6 +34,7 @@ function AnimatedRoutes() {
         </Routes>
       </motion.div>
     </AnimatePresence>
+    </ErrorBoundary>
   );
 }
 
@@ -55,11 +59,13 @@ function AppShell() {
   if (onboarding) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 flex items-center justify-center p-4 sm:p-8">
+        <ErrorBoundary>
         <OnboardingFlow
           onComplete={(p) => { savePreset(p); setOnboarding(false); }}
           onAddAnother={(p) => savePreset(p)}
           onCompleteAndSign={(p) => { savePreset(p); setOnboarding(false); setPendingSign(true); }}
         />
+        </ErrorBoundary>
       </div>
     );
   }

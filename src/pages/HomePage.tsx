@@ -1,25 +1,25 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { FileText, FolderOpen, Clock, ArrowRight, Plus } from "lucide-react";
+import { FileText, FolderOpen, Clock, ArrowRight, Settings2, AlertTriangle, Eye, ExternalLink } from "lucide-react";
 import { DropZone }             from "../components/DropZone";
-import { ProfileCardCompact }   from "../components/ProfileCardCompact";
 import { PdfViewerModal }       from "../components/PdfViewerModal";
-import { StatusBadge }          from "../components/ui";
 import { openWithDefaultApp, revealInFolder, errorMessage } from "../lib/fileActions";
 import { toast }                from "../components/Toast";
 import { usePresets, type Preset } from "../hooks/usePresets";
 import { useHistory }           from "../hooks/useHistory";
 import { certStatus }           from "../lib/certUtils";
 
+/**
+ * Inicio: una sola tarea principal (firmar un PDF) y el acceso a lo último
+ * firmado. Los perfiles se administran en "Firmar PDF".
+ */
 export function HomePage() {
   const navigate = useNavigate();
-  const { presets, deletePreset, savePreset } = usePresets();
+  const { presets } = usePresets();
   const { entries } = useHistory();
 
   const lastUsedId = localStorage.getItem("firmaec.lastProfile");
-  const defaultProfile =
-    presets.find((p) => p.id === lastUsedId) ?? presets[0] ?? null;
+  const defaultProfile = presets.find((p) => p.id === lastUsedId) ?? presets[0] ?? null;
 
   const [selectedProfile, setSelectedProfile] = useState<Preset | null>(defaultProfile);
   const [quickDoc, setQuickDoc] = useState("");
@@ -37,184 +37,144 @@ export function HomePage() {
   }
 
   const outputFolder = selectedProfile?.carpetaBaseUsuario
-    ? `${selectedProfile.carpetaBaseUsuario}/Penké Firmas`
-    : "Documentos/Penké Firmas";
-
+    ? `${selectedProfile.carpetaBaseUsuario}\\Penké Firmas`
+    : "Documentos\\Penké Firmas";
   const status = selectedProfile ? certStatus(selectedProfile.certValidoHasta) : null;
+  const vencido = status?.variant === "expired";
 
   return (
-    <div className="max-w-4xl mx-auto space-y-7">
-      {viewingRuta && (
-        <PdfViewerModal ruta={viewingRuta} onClose={() => setViewingRuta(null)} />
-      )}
+    <div className="max-w-3xl mx-auto space-y-8">
+      {viewingRuta && <PdfViewerModal ruta={viewingRuta} onClose={() => setViewingRuta(null)} />}
 
-      {/* Cabecera */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Inicio</h1>
-          <p className="text-sm text-slate-600 mt-1">Firma, comprueba y valida tus documentos digitales.</p>
-        </div>
-        <button
-          onClick={() => navigate("/firmar")}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-50 transition-all"
-        >
-          Todos los perfiles
-        </button>
-      </div>
+      <header>
+        <h1 className="text-2xl font-bold text-slate-800">Inicio</h1>
+        <p className="text-sm text-slate-600 mt-1">Firma un PDF con tu certificado en pocos pasos.</p>
+      </header>
 
-      {/* Firma rápida */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
-        <div>
-          <h2 className="text-base font-semibold text-slate-800">Firma rápida</h2>
-          <p className="text-sm text-slate-600 mt-1">Elige un perfil y selecciona el PDF que quieres firmar.</p>
+      <section aria-labelledby="firmar-titulo" className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id="firmar-titulo" className="text-base font-semibold text-slate-800">Firmar un PDF</h2>
+          <button
+            onClick={() => navigate("/firmar")}
+            className="inline-flex items-center gap-1.5 -mr-2 -mt-1 px-2 py-1.5 rounded-lg text-sm font-medium text-blue-700 hover:bg-blue-50"
+          >
+            <Settings2 size={15} aria-hidden /> Administrar perfiles
+          </button>
         </div>
 
-        {/* Selector de perfil */}
-        {presets.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-slate-600">Perfil de firma</p>
-            <div className="flex flex-wrap gap-2">
+        {presets.length > 1 && (
+          <fieldset>
+            <legend className="text-sm font-medium text-slate-700 mb-2">¿Con qué perfil firmas?</legend>
+            <div className="flex flex-wrap gap-2" role="radiogroup">
               {presets.map((p) => {
                 const s = certStatus(p.certValidoHasta);
+                const activo = selectedProfile?.id === p.id;
                 return (
                   <button
                     key={p.id}
+                    role="radio"
+                    aria-checked={activo}
                     onClick={() => selectProfile(p)}
                     className={[
-                      "flex items-center gap-2 px-3 py-1.5 rounded-xl border text-sm font-medium transition-all",
-                      selectedProfile?.id === p.id
-                        ? "border-blue-400 bg-blue-50 text-blue-700"
-                        : "border-slate-200 text-slate-600 hover:border-blue-300",
+                      "flex items-center gap-2 px-3.5 py-2 rounded-xl border text-sm font-medium transition-colors cursor-pointer",
+                      activo ? "border-blue-600 bg-blue-50 text-blue-800 ring-1 ring-blue-600" : "border-slate-300 text-slate-700 hover:border-blue-400",
                     ].join(" ")}
                   >
-                    <span>{p.nombre}</span>
-                    <StatusBadge variant={s.variant} label={s.label} />
+                    {p.nombre}
+                    {s.variant !== "valid" && (
+                      <span className={`text-xs font-normal ${s.variant === "expired" ? "text-red-700" : "text-amber-800"}`}>
+                        · {s.variant === "expired" ? "vencido" : `vence en ${s.label}`}
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
+          </fieldset>
+        )}
+
+        {status && status.variant !== "valid" && status.variant !== "unknown" && (
+          <div role="status" className={[
+            "flex items-start gap-2.5 px-4 py-3 rounded-xl text-sm",
+            vencido ? "bg-red-50 text-red-800 border border-red-200" : "bg-amber-50 text-amber-900 border border-amber-200",
+          ].join(" ")}>
+            <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" aria-hidden />
+            <p>
+              {vencido
+                ? <>El certificado de <strong>{selectedProfile?.nombre}</strong> está vencido. Solicita uno nuevo a tu entidad certificadora para seguir firmando.</>
+                : <>El certificado de <strong>{selectedProfile?.nombre}</strong> {status.text.toLowerCase()} ({selectedProfile?.certValidoHasta}). Renuévalo con tu entidad certificadora para no quedarte sin poder firmar.</>}
+            </p>
           </div>
         )}
 
-        {/* Drop zone */}
         <DropZone
-          label="Arrastra un PDF o haz clic para seleccionarlo"
+          label="Arrastra aquí el PDF o haz clic para buscarlo"
           accept={["pdf"]}
           value={quickDoc}
           onChange={setQuickDoc}
         />
 
-        {/* Ruta de salida */}
         {selectedProfile && (
-          <div className="flex items-center gap-1.5">
-            <FolderOpen size={12} className="text-slate-400 flex-shrink-0" />
-            <p className="text-xs text-slate-600 font-mono truncate">{outputFolder}</p>
-          </div>
-        )}
-
-        {/* Estado del certificado */}
-        {status && (status.dot === "bg-yellow-400" || status.dot === "bg-red-500") && (
-          <div className={[
-            "flex items-center gap-2 px-3 py-2 rounded-lg text-xs",
-            status.dot === "bg-red-500" ? "bg-red-50 text-red-700 border border-red-200" : "bg-yellow-50 text-yellow-800 border border-yellow-200",
-          ].join(" ")}>
-            <div className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
-            {status.text}
-          </div>
+          <p className="flex items-center gap-1.5 text-xs text-slate-600">
+            <FolderOpen size={14} className="flex-shrink-0" aria-hidden />
+            Se guardará en <span className="font-mono truncate" title={outputFolder}>{outputFolder}</span>
+          </p>
         )}
 
         <button
           onClick={startSign}
-          disabled={!selectedProfile}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm transition-all shadow-md"
+          disabled={!selectedProfile || vencido}
+          className="w-full h-12 flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors shadow-sm cursor-pointer"
         >
-          {quickDoc ? "Continuar a firmar" : "Seleccionar documento y firmar"} <ArrowRight size={14} />
+          {quickDoc ? "Continuar a firmar" : "Elegir PDF y firmar"} <ArrowRight size={16} aria-hidden />
         </button>
-      </div>
+      </section>
 
-      {/* Perfiles compactos */}
-      {presets.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Mis perfiles</p>
-            <button
-              onClick={() => navigate("/firmar", { state: { action: "new" } })}
-              className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 transition-colors"
-            >
-              <Plus size={11} /> Nuevo perfil
-            </button>
-          </div>
-          <div className="space-y-2">
-            {presets.map((p) => (
-              <ProfileCardCompact
-                key={p.id}
-                profile={p}
-                onSelect={() => { selectProfile(p); navigate("/firmar", { state: { profileId: p.id } }); }}
-                onEdit={() => navigate("/firmar", { state: { action: "edit", profileId: p.id } })}
-                onDelete={() => deletePreset(p.id)}
-                onDuplicate={() => savePreset({ ...p, nombre: `${p.nombre} (copia)`, id: undefined } as any)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Actividad reciente */}
       {entries.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
-            <Clock size={11} /> Actividad reciente
+        <section aria-labelledby="recientes-titulo" className="space-y-3">
+          <h2 id="recientes-titulo" className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+            <Clock size={15} aria-hidden /> Firmados recientemente
           </h2>
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
-            {entries.slice(0, 5).map((e, i) => (
-              <motion.div key={e.ruta} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.04 }}
-                className="flex items-center gap-3 px-4 py-3">
-                <FileText size={14} className="text-slate-300 flex-shrink-0" />
+          <ul className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
+            {entries.slice(0, 5).map((e) => (
+              <li key={e.ruta} className="flex items-center gap-3 px-4 py-3">
+                <FileText size={18} className="text-slate-500 flex-shrink-0" aria-hidden />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-700 truncate">{e.nombre}</p>
-                  <p className="text-xs text-slate-400">{e.fecha} · {e.firmante}</p>
+                  <p className="text-sm font-medium text-slate-800 truncate" title={e.nombre}>{e.nombre}</p>
+                  <p className="text-xs text-slate-600 tabular-nums">{e.fecha} · {e.firmante}</p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 flex-shrink-0">
                   <button
                     onClick={() => setViewingRuta(e.ruta)}
-                    className="px-2 py-1 text-xs text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                   >
-                    Ver
+                    <Eye size={14} aria-hidden /> Ver
                   </button>
                   <button
                     onClick={async () => {
                       const r = await openWithDefaultApp(e.ruta);
                       if (!r.ok) toast(errorMessage(r.errorType!), "error");
                     }}
-                    className="px-2 py-1 text-xs text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                   >
-                    Abrir
+                    <ExternalLink size={14} aria-hidden /> Abrir
                   </button>
                   <button
                     onClick={async () => {
                       const r = await revealInFolder(e.ruta);
                       if (!r.ok) toast("No se pudo abrir la carpeta.", "error");
                     }}
-                    aria-label={`Mostrar carpeta de ${e.nombre}`}
-                    title="Mostrar carpeta"
-                    className="px-2 py-1 text-xs text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all hidden sm:block"
+                    aria-label={`Mostrar ${e.nombre} en su carpeta`}
+                    title="Mostrar en la carpeta"
+                    className="w-9 h-9 flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                   >
-                    <FolderOpen size={12} />
-                  </button>
-                  <button
-                    onClick={() => navigator.clipboard.writeText(e.ruta)}
-                    aria-label={`Copiar ruta de ${e.nombre}`}
-                    title="Copiar ruta"
-                    className="p-1.5 text-xs text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all hidden sm:flex"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                    <FolderOpen size={15} aria-hidden />
                   </button>
                 </div>
-              </motion.div>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   );

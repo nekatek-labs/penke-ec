@@ -57,7 +57,7 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
           ¿Dónde va la firma en el documento?
         </h2>
         <p className="text-sm text-slate-500 mt-1">
-          Sello: <span className="font-medium text-slate-700">{profile.estampado}</span>
+          Arrastra el recuadro al lugar del documento donde quieres que aparezca tu sello.
         </p>
       </div>
 

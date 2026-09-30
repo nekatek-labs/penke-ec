@@ -26,106 +26,84 @@ function ProfileCard({ profile, onSelect, onDelete, onEdit }: {
 }) {
   const [confirming, setConfirming] = useState(false);
   const status = certStatus(profile.certValidoHasta);
-  const certName = (profile.tipoFirma ?? "archivo") === "token"
+  const esToken = (profile.tipoFirma ?? "archivo") === "token";
+  const certName = esToken
     ? (profile.tokenNombre || "Token USB")
-    : (profile.cert?.split(/[\\/]/).pop()?.replace(/\.(p12|pfx)$/i, "") || "Certificado");
-
-  const sinCarpeta = !profile.carpetaBaseUsuario;
+    : (profile.cert?.split(/[\\/]/).pop() || "Certificado");
+  const carpeta = profile.carpetaBaseUsuario ? `${profile.carpetaBaseUsuario}\\Penké Firmas` : "Documentos\\Penké Firmas";
+  const statusColor = status.variant === "expired" ? "text-red-700"
+    : status.variant === "expiring" ? "text-amber-800" : "text-slate-600";
 
   return (
-    <motion.div layout whileHover={{ y: -2 }}
-      className={[
-        "bg-white rounded-2xl border shadow-sm overflow-hidden group",
-        sinCarpeta ? "border-amber-200" : "border-slate-100",
-      ].join(" ")}>
-      <div className="p-5">
-        <div className="flex items-start gap-3 mb-4">
-          <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-            {(profile.tipoFirma ?? "archivo") === "token"
-              ? <HardDrive size={16} className="text-blue-600" />
-              : <KeyRound  size={16} className="text-blue-600" />}
+    <div className={[
+      "h-full bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col transition-shadow hover:shadow-md",
+      status.variant === "expired" ? "border-red-200" : status.variant === "expiring" ? "border-amber-200" : "border-slate-200",
+    ].join(" ")}>
+      <div className="p-5 flex-1">
+        <div className="flex items-start gap-3 mb-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+            {esToken
+              ? <HardDrive size={18} className="text-blue-700" aria-hidden />
+              : <KeyRound  size={18} className="text-blue-700" aria-hidden />}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-slate-800 leading-tight">{profile.nombre}</p>
-            <p className="text-xs text-slate-400 truncate mt-0.5">{certName}</p>
+            <h2 className="text-base font-bold text-slate-800 leading-tight">{profile.nombre}</h2>
+            <p className="text-xs text-slate-600 truncate mt-0.5" title={certName}>{certName}</p>
           </div>
-          <div className="flex items-center gap-1">
-            <button onClick={(e) => { e.stopPropagation(); onEdit(); }}
-              aria-label={`Editar perfil ${profile.nombre}`}
-              className="p-2 rounded-lg text-slate-300 hover:text-blue-500 hover:bg-blue-50 transition-all">
-              <Pencil size={13} />
-            </button>
+          <div className="flex items-center gap-1 -mr-2 -mt-1">
             {confirming ? (
-              <div className="flex items-center gap-1">
-                <button onClick={(e) => { e.stopPropagation(); setConfirming(false); }}
-                  className="px-1.5 py-1 text-[10px] text-slate-400 hover:text-slate-600 rounded transition-colors">
-                  No
+              <div className="flex items-center gap-1" role="group" aria-label="Confirmar eliminación">
+                <button onClick={() => setConfirming(false)}
+                  className="px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-lg">
+                  Cancelar
                 </button>
-                <button onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                  className="px-2 py-1 text-[10px] rounded bg-red-500 hover:bg-red-600 text-white font-semibold transition-colors">
+                <button onClick={onDelete}
+                  className="px-3 py-2 text-xs rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold">
                   Eliminar
                 </button>
               </div>
             ) : (
-              <button onClick={(e) => { e.stopPropagation(); setConfirming(true); }}
-                aria-label={`Eliminar perfil ${profile.nombre}`}
-                className="p-2 rounded-lg text-slate-300 hover:text-red-400 hover:bg-red-50 transition-all">
-                <Trash2 size={13} />
-              </button>
+              <>
+                <button onClick={onEdit}
+                  aria-label={`Editar perfil ${profile.nombre}`} title="Editar perfil"
+                  className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50">
+                  <Pencil size={16} aria-hidden />
+                </button>
+                <button onClick={() => setConfirming(true)}
+                  aria-label={`Eliminar perfil ${profile.nombre}`} title="Eliminar perfil"
+                  className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 hover:text-red-700 hover:bg-red-50">
+                  <Trash2 size={16} aria-hidden />
+                </button>
+              </>
             )}
           </div>
         </div>
 
         {profile.certTitular && (
-          <p className="text-xs font-medium text-slate-700 mb-2">{profile.certTitular}</p>
+          <p className="text-sm font-medium text-slate-800">{profile.certTitular}</p>
         )}
+        <p className={`text-xs mt-1 flex items-center gap-1.5 ${statusColor}`}>
+          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${status.dot}`} aria-hidden />
+          {status.variant === "expiring" ? `${status.text}: renuévalo para seguir firmando` : status.text}
+        </p>
 
-        <div className="flex items-center gap-1.5 mb-3">
-          <div className={`w-2 h-2 rounded-full flex-shrink-0 ${status.dot}`} />
-          <p className="text-xs text-slate-400">{status.text}</p>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {profile.estampado && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-medium">
-              {profile.estampado}
-            </span>
-          )}
-          {profile.razon && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] truncate max-w-[120px]">
-              {profile.razon}
-            </span>
-          )}
-          {profile.lugar && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] truncate max-w-[110px]">
-              {profile.lugar}
-            </span>
-          )}
-        </div>
-
-        {profile.carpetaBaseUsuario ? (
-          <div className="flex items-center gap-1.5 mt-2">
-            <FolderOpen size={10} className="text-slate-400 flex-shrink-0" />
-            <p className="text-[10px] text-slate-400 truncate font-mono">
-              {profile.carpetaBaseUsuario}/Penké Firmas
-            </p>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 mt-2">
-            <AlertCircle size={10} className="text-amber-400 flex-shrink-0" />
-            <p className="text-[10px] text-amber-600">Sin carpeta de destino configurada</p>
-          </div>
-        )}
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          <dt className="text-slate-500">Sello</dt>
+          <dd className="text-slate-800">{profile.estampado ? (profile.qrVerificable ? "Sello Penké con QR verificable" : "Sello Penké") : "Sin sello visible"}</dd>
+          {profile.lugar && (<><dt className="text-slate-500">Lugar</dt><dd className="text-slate-800 truncate">{profile.lugar}</dd></>)}
+          {profile.razon && (<><dt className="text-slate-500">Razón</dt><dd className="text-slate-800 truncate">{profile.razon}</dd></>)}
+          <dt className="text-slate-500">Guarda en</dt>
+          <dd className="text-slate-800 truncate font-mono text-[11px]" title={carpeta}>{carpeta}</dd>
+        </dl>
       </div>
 
       <button onClick={onSelect}
-        className="w-full border-t border-slate-50 bg-slate-50/50 hover:bg-blue-50 hover:border-blue-100 px-5 py-3 flex items-center justify-between transition-all group/btn">
-        <p className="text-xs text-slate-400 group-hover/btn:text-blue-600">
-          {profile.certCedula ? `CI: ${profile.certCedula}` : "Seleccionar para firmar"}
-        </p>
-        <ArrowRight size={14} className="text-slate-300 group-hover/btn:text-blue-500 transition-colors" />
+        disabled={status.variant === "expired"}
+        className="w-full border-t border-slate-100 bg-slate-50 hover:bg-blue-600 hover:text-white text-blue-700 px-5 py-3 flex items-center justify-between text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:text-slate-500 disabled:hover:bg-slate-50 group/btn cursor-pointer">
+        {status.variant === "expired" ? "Certificado vencido" : "Firmar con este perfil"}
+        <ArrowRight size={16} aria-hidden />
       </button>
-    </motion.div>
+    </div>
   );
 }
 
@@ -617,8 +595,8 @@ export function FirmarPage() {
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Mis firmas</h1>
-          <p className="text-sm text-slate-400 mt-0.5">Selecciona un perfil para comenzar</p>
+          <h1 className="text-2xl font-bold text-slate-800">Firmar PDF</h1>
+          <p className="text-sm text-slate-600 mt-1">Elige el perfil con el que vas a firmar.</p>
         </div>
         <button onClick={() => setView("new-profile")}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all shadow-md">
@@ -629,7 +607,7 @@ export function FirmarPage() {
       <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <AnimatePresence>
           {presets.map((p) => (
-            <motion.div key={p.id} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>
+            <motion.div key={p.id} layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="h-full">
               <ProfileCard
                 profile={p}
                 onSelect={() => { setActiveProfile(p); setView("sign"); }}

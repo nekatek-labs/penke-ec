@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShieldCheck, ShieldX, ShieldAlert, HelpCircle,
-  AlertCircle, Lock, ArrowRight, Info,
+  AlertCircle, ArrowRight, Info,
 } from "lucide-react";
 import { DropZone }              from "../components/DropZone";
+import { PasswordInput }         from "../components/ui";
 import { toast }                 from "../components/Toast";
 import { useLocalStorage }       from "../hooks/useLocalStorage";
 import { sessionStore }          from "../hooks/useSessionStore";
@@ -48,18 +49,16 @@ export function ValidarPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-800">Validar certificado</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Verifica vigencia y estado de revocación (OCSP) del certificado</p>
+        <h1 className="text-2xl font-bold text-slate-800">Revisar certificado</h1>
+        <p className="text-sm text-slate-600 mt-1">Comprueba que tu certificado esté vigente y no haya sido revocado antes de firmar.</p>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-4">
         <div>
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide block mb-2">
-            Certificado .p12
-            {cert && (
-              <span className="ml-2 text-blue-400 normal-case font-normal text-[11px]">recordado</span>
-            )}
-          </label>
+          <p className="text-sm font-medium text-slate-700 mb-1.5">
+            Archivo del certificado (.p12 o .pfx)
+            {cert && <span className="ml-2 text-xs font-normal text-slate-600">· el último que usaste</span>}
+          </p>
           <DropZone
             label="Seleccionar certificado"
             accept={["p12", "pfx"]}
@@ -68,27 +67,19 @@ export function ValidarPage() {
           />
         </div>
 
-        <div>
-          <label className="text-xs font-medium text-slate-500 mb-1.5 block">Contraseña</label>
-          <div className="relative">
-            <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="password"
-              value={clave ?? ""}
-              onChange={(e) => setClave(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && validar()}
-              placeholder="••••••••"
-              className="w-full pl-9 rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            />
-          </div>
-        </div>
+        <PasswordInput
+          label="Contraseña del certificado"
+          value={clave ?? ""}
+          onChange={setClave}
+          onEnter={validar}
+        />
 
         {/* Nota OCSP */}
         <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-slate-50 border border-slate-100">
-          <Info size={13} className="text-slate-400 flex-shrink-0 mt-0.5" />
-          <p className="text-xs text-slate-500 leading-relaxed">
-            La validación consulta el estado del certificado en tiempo real mediante <strong>OCSP</strong> (Online
-            Certificate Status Protocol) en los servidores del BCE y Consejo de la Judicatura. Requiere conexión a Internet.
+          <Info size={14} className="text-slate-500 flex-shrink-0 mt-0.5" aria-hidden />
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Penké consulta en línea a la entidad que emitió tu certificado para saber si sigue vigente o fue revocado.
+            Necesitas conexión a Internet. Tu contraseña no sale de este equipo.
           </p>
         </div>
 
@@ -111,7 +102,7 @@ export function ValidarPage() {
           disabled={loading}
           className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm transition-all shadow-md"
         >
-          {loading ? "Validando certificado…" : "Validar certificado"}
+          {loading ? "Revisando certificado…" : "Revisar certificado"}
         </motion.button>
       </div>
 
@@ -163,7 +154,7 @@ export function ValidarPage() {
                     <ul className="text-sm text-amber-900 space-y-1.5 list-disc list-inside">
                       {data.revocado && (
                         <>
-                          <li>Contacta a tu entidad certificadora (BCE, Security Data, ANF, etc.) para obtener un nuevo certificado.</li>
+                          <li>Contacta a tu entidad certificadora (Security Data, FirmaSegura, BCE, Uanataca, etc.) para obtener un nuevo certificado.</li>
                           <li>No uses este certificado para firmar documentos: las firmas generadas con él no son legalmente válidas.</li>
                           <li>Si sospechas que el certificado fue comprometido, repórtalo a tu entidad certificadora.</li>
                         </>
@@ -212,7 +203,7 @@ export function ValidarPage() {
 
                 {/* Nota sobre OCSP en resultados */}
                 <p className="text-[11px] text-slate-400 text-center">
-                  Estado verificado vía OCSP · {new Date().toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" })}
+                  Estado consultado a la entidad certificadora · {new Date().toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" })}
                 </p>
               </motion.div>
             );

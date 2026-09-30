@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft, Lock, CheckCircle2, Circle, AlertCircle, ShieldCheck, Trash2,
+  ArrowLeft, CheckCircle2, Circle, AlertCircle, ShieldCheck, Trash2,
 } from "lucide-react";
-import { Button } from "../ui";
+import { Button, PasswordInput } from "../ui";
 import { api } from "../../lib/api";
 import { traducirErrorFirma } from "../../lib/errors";
 import type { SignResult } from "./SignWizard";
@@ -193,8 +193,8 @@ export function StepReview({
             <div>
               <p className="text-xs text-slate-400 mb-0.5">Sello</p>
               <p className="font-medium text-slate-700">
-                {profile.estampado}
-                {stampPos && ` · Pág. ${stampPos.pagina}`}
+                {profile.qrVerificable ? "Sello Penké con QR verificable" : "Sello Penké"}
+                {stampPos && ` · página ${stampPos.pagina}`}
               </p>
             </div>
           )}
@@ -223,33 +223,28 @@ export function StepReview({
       </div>
 
       {/* Contraseña */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-        <div className="flex items-center justify-between mb-3">
-          <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-            <Lock size={12} /> {tipoFirma === "token" ? "PIN del Token" : "Contraseña del certificado"}
-          </label>
-          {savedInVault && (
-            <span className="flex items-center gap-1 text-[11px] text-green-600">
-              <ShieldCheck size={11} /> Guardada
-              <button
-                onClick={forgetPassword}
-                title="Olvidar contraseña guardada"
-                className="ml-1 flex items-center gap-0.5 text-slate-400 hover:text-red-500 transition-colors">
-                <Trash2 size={10} /> Olvidar
-              </button>
-            </span>
-          )}
-        </div>
-        <input
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-2">
+        <PasswordInput
           ref={claveRef}
-          type="password"
+          label={tipoFirma === "token" ? "PIN del token" : "Contraseña del certificado"}
           value={clave}
-          onChange={(e) => { setClave(e.target.value); setSavedInVault(false); }}
-          onKeyDown={(e) => e.key === "Enter" && (batchMode ? firmarLote() : firmar())}
-          placeholder={tipoFirma === "token" ? "PIN…" : "Contraseña…"}
+          onChange={(v) => { setClave(v); setSavedInVault(false); }}
+          onEnter={() => (batchMode ? firmarLote() : firmar())}
           disabled={signing}
-          className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 bg-slate-50"
+          hint={tipoFirma === "token"
+            ? "El PIN se envía solo al token conectado a este equipo."
+            : "La contraseña solo se usa en este equipo para abrir tu certificado."}
         />
+        {savedInVault && (
+          <p className="flex items-center gap-2 text-xs text-green-800">
+            <ShieldCheck size={14} aria-hidden /> Contraseña guardada de forma segura en este equipo.
+            <button
+              onClick={forgetPassword}
+              className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 hover:text-red-700 hover:bg-red-50">
+              <Trash2 size={13} aria-hidden /> Olvidar
+            </button>
+          </p>
+        )}
       </div>
 
       {/* Progreso */}

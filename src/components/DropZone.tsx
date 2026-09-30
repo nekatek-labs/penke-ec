@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Upload } from "lucide-react";
+import { Upload, FileCheck2 } from "lucide-react";
 
 interface Props {
   label: string;
@@ -41,7 +41,14 @@ export function DropZone({ label, accept, value, onChange }: Props) {
     let disposed = false;
     let unlisten: (() => void) | undefined;
 
-    getCurrentWebview().onDragDropEvent(({ payload }) => {
+    let webview: ReturnType<typeof getCurrentWebview>;
+    try {
+      webview = getCurrentWebview();
+    } catch {
+      // Fuera de Tauri (navegador de desarrollo) se usa solo el arrastre HTML de abajo.
+      return;
+    }
+    webview.onDragDropEvent(({ payload }) => {
       if (payload.type === "leave") {
         setDragging(false);
         return;
@@ -96,20 +103,25 @@ export function DropZone({ label, accept, value, onChange }: Props) {
         "w-full rounded-xl border-2 border-dashed px-4 py-5 text-left transition-all cursor-pointer",
         dragging  ? "border-blue-400 bg-blue-50" :
         value     ? "border-blue-300 bg-blue-50/50" :
-                    "border-slate-200 bg-slate-50 hover:border-blue-300 hover:bg-blue-50/30",
+                    "border-slate-300 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/40",
       ].join(" ")}
     >
       {value ? (
-        <div>
-          <p className="text-xs text-blue-600 font-medium mb-0.5">Archivo seleccionado</p>
-          <p className="text-sm text-slate-700 font-mono truncate">{value.split(/[\\/]/).pop()}</p>
-          <p className="text-xs text-slate-400 mt-0.5 truncate">{value}</p>
+        <div className="flex items-center gap-3">
+          <FileCheck2 size={22} className="text-blue-700 flex-shrink-0" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-slate-800 truncate">{value.split(/[\\/]/).pop()}</p>
+            <p className="text-xs text-slate-600 truncate" title={value}>{value}</p>
+          </div>
+          <span className="text-xs font-medium text-blue-700 flex-shrink-0">Cambiar</span>
         </div>
       ) : (
         <div className="text-center">
-          <Upload size={22} className="text-slate-300 mx-auto mb-2" />
-          <p className="text-sm font-medium text-slate-600">{label}</p>
-          <p className="text-xs text-slate-400 mt-0.5">Haz clic o arrastra el archivo aquí</p>
+          <Upload size={22} className={`mx-auto mb-2 ${dragging ? "text-blue-600" : "text-slate-500"}`} aria-hidden />
+          <p className="text-sm font-medium text-slate-800">{dragging ? "Suelta el archivo aquí" : label}</p>
+          {accept?.length ? (
+            <p className="text-xs text-slate-600 mt-1">Archivos {accept.map((e) => `.${e}`).join(" o ")}</p>
+          ) : null}
         </div>
       )}
     </button>

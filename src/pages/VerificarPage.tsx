@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, AlertTriangle, FileText, Check, X, Eye, Download } from "lucide-react";
+import { CheckCircle2, AlertTriangle, FileText, Check, X, Eye, PenLine } from "lucide-react";
 import { DropZone }        from "../components/DropZone";
 import { PdfViewerModal }  from "../components/PdfViewerModal";
 import { toast }           from "../components/Toast";
@@ -30,6 +30,12 @@ export function VerificarPage() {
   }
 
   const nombreDoc = doc.split(/[\\/]/).pop() ?? "";
+  const invalidas = firmas?.filter((f) => f.estado !== "valida").length ?? 0;
+  const resumen = firmas === null ? null
+    : firmas.length === 0 ? { ok: false, titulo: "Este PDF no tiene firmas", detalle: "No encontramos firmas electrónicas en el documento." }
+    : invalidas > 0 ? { ok: false, titulo: invalidas === 1 ? "Una firma no es válida" : `${invalidas} firmas no son válidas`, detalle: "Revisa el detalle de cada firma abajo." }
+    : !docValido ? { ok: false, titulo: "El documento cambió después de firmarse", detalle: "Las firmas son válidas, pero se agregó contenido sin firmar después de la última firma." }
+    : { ok: true, titulo: firmas.length === 1 ? "Firma válida" : `Las ${firmas.length} firmas son válidas`, detalle: "El documento no fue modificado después de firmarse." };
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -38,14 +44,12 @@ export function VerificarPage() {
       )}
 
       <div>
-        <h1 className="text-2xl font-bold text-slate-800">Verificar firmas</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Comprueba la integridad y validez de las firmas digitales</p>
+        <h1 className="text-2xl font-bold text-slate-800">Verificar PDF firmado</h1>
+        <p className="text-sm text-slate-600 mt-1">Comprueba quién firmó un documento y si fue modificado después de firmarse.</p>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-4">
-        <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide block">
-          Documento PDF firmado
-        </label>
+        <p className="text-sm font-medium text-slate-700">Documento PDF</p>
         <DropZone
           label="Seleccionar PDF"
           accept={["pdf"]}
@@ -97,22 +101,18 @@ export function VerificarPage() {
               <div
                 className={[
                   "rounded-xl px-5 py-4 flex items-center justify-between gap-4 border",
-                  docValido ? "bg-green-50 border-green-200" : "bg-yellow-50 border-yellow-200",
+                  resumen?.ok ? "bg-green-50 border-green-200" : "bg-amber-50 border-amber-200",
                 ].join(" ")}
               >
                 <div className="flex items-center gap-4">
-                  {docValido
-                    ? <CheckCircle2 size={32} className="text-green-600 flex-shrink-0" />
-                    : <AlertTriangle size={32} className="text-yellow-500 flex-shrink-0" />}
+                  {resumen?.ok
+                    ? <CheckCircle2 size={32} className="text-green-600 flex-shrink-0" aria-hidden />
+                    : <AlertTriangle size={32} className="text-amber-600 flex-shrink-0" aria-hidden />}
                   <div>
-                    <p className={["font-bold", docValido ? "text-green-800" : "text-yellow-800"].join(" ")}>
-                      {docValido ? "Documento íntegro y válido" : "Documento con observaciones"}
+                    <p className={["font-bold", resumen?.ok ? "text-green-800" : "text-amber-900"].join(" ")}>
+                      {resumen?.titulo}
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {firmas.length === 0
-                        ? "Sin firmas digitales"
-                        : `${firmas.length} firma${firmas.length !== 1 ? "s" : ""} encontrada${firmas.length !== 1 ? "s" : ""}`}
-                    </p>
+                    <p className="text-sm text-slate-700 mt-0.5">{resumen?.detalle}</p>
                   </div>
                 </div>
                 {doc && (
@@ -121,13 +121,13 @@ export function VerificarPage() {
                       onClick={() => setViewingDoc(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 text-slate-600 hover:bg-white transition-all"
                     >
-                      <Eye size={12} /> Ver documento
+                      <Eye size={13} aria-hidden /> Ver documento
                     </button>
                     <button
                       onClick={() => navigate("/firmar", { state: { doc } })}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition-all"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-all"
                     >
-                      <Download size={12} /> Firmar de nuevo
+                      <PenLine size={13} aria-hidden /> Agregar mi firma
                     </button>
                   </div>
                 )}
@@ -141,7 +141,7 @@ export function VerificarPage() {
                       Listado de {firmas.length} firma{firmas.length !== 1 ? "s" : ""} encontrada{firmas.length !== 1 ? "s" : ""} en {nombreDoc}
                     </caption>
                     <thead>
-                      <tr className="border-b border-slate-100 text-xs text-slate-400 uppercase tracking-wide">
+                      <tr className="border-b border-slate-100 text-xs text-slate-600 uppercase tracking-wide">
                         <th scope="col" className="text-left px-5 py-3">Firmante</th>
                         <th scope="col" className="text-left px-5 py-3">Fecha</th>
                         <th scope="col" className="text-left px-5 py-3">Estado</th>
@@ -157,10 +157,15 @@ export function VerificarPage() {
                         >
                           <td className="px-5 py-3">
                             <p className="font-semibold text-slate-800">{f.firmante}</p>
-                            <p className="text-xs text-slate-400">{f.cedula} · {f.entidad}</p>
-                            {f.razon && <p className="text-xs text-slate-400 italic">{f.razon}</p>}
+                            <p className="text-xs text-slate-600">
+                              {[f.cedula && `C.I. ${f.cedula}`, f.entidad && `emitido por ${f.entidad}`].filter(Boolean).join(" · ")}
+                            </p>
+                            {f.razon && <p className="text-xs text-slate-600 italic">Razón: {f.razon}</p>}
+                            {f.aviso && (
+                              <p className={`text-xs mt-1 ${f.estado === "valida" ? "text-amber-800" : "text-red-700"}`}>{f.aviso}</p>
+                            )}
                           </td>
-                          <td className="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">{f.fecha}</td>
+                          <td className="px-5 py-3 text-xs text-slate-700 whitespace-nowrap tabular-nums">{f.fecha}</td>
                           <td className="px-5 py-3">
                             <span className={[
                               "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold",
@@ -181,7 +186,7 @@ export function VerificarPage() {
               {firmas.length === 0 && (
                 <div className="bg-slate-50 rounded-xl px-5 py-10 text-center">
                   <FileText size={32} className="text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm text-slate-500">Este documento no contiene firmas digitales.</p>
+                  <p className="text-sm text-slate-600">Puedes firmarlo tú con uno de tus perfiles.</p>
                   <button
                     onClick={() => navigate("/firmar", { state: { doc } })}
                     className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-all"
