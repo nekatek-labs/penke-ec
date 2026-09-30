@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  CheckCircle2, AlertCircle, FileText, FolderOpen, ArrowRight, ArrowLeft, Files, QrCode,
+  CheckCircle2, AlertCircle, FileText, FolderOpen, ArrowRight, ArrowLeft, Files, QrCode, Share2,
 } from "lucide-react";
 import { PdfViewerModal }  from "../PdfViewerModal";
 import { PdfThumbnail }    from "../PdfThumbnail";
 import { toast }           from "../Toast";
-import { openWithDefaultApp, revealInFolder, errorMessage, copyPath } from "../../lib/fileActions";
+import { openWithDefaultApp, revealInFolder, errorMessage, copyPath, sharePdf, shareErrorMessage } from "../../lib/fileActions";
 import type { SignResult } from "./SignWizard";
 
 interface Props {
@@ -120,6 +120,11 @@ export function StepResult({ result, onSignAnother, onBack }: Props) {
     if (!r.ok) setOpenError(errorMessage(r.errorType!));
   }
 
+  async function compartir() {
+    const r = await sharePdf(response.rutaFirmado);
+    if (!r.ok) toast(shareErrorMessage(r.errorType), "error");
+  }
+
   async function mostrarEnCarpeta() {
     const r = await revealInFolder(response.rutaFirmado);
     if (!r.ok) toast("No se pudo abrir la carpeta.", "error");
@@ -208,6 +213,10 @@ export function StepResult({ result, onSignAnother, onBack }: Props) {
           <button onClick={() => setShowViewer(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-all shadow-sm">
             <FileText size={13} /> Ver en Penké
+          </button>
+          <button onClick={compartir} title="Envíalo por WhatsApp, correo, Teams…"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-green-300 text-green-700 text-sm font-medium hover:bg-green-100 transition-all">
+            <Share2 size={13} aria-hidden /> Compartir
           </button>
           <button onClick={abrirEnLector}
             className="flex items-center gap-2 px-4 py-2 rounded-xl border border-green-300 text-green-700 text-sm font-medium hover:bg-green-100 transition-all">

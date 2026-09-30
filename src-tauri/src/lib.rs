@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{Manager, State};
 
+mod share;
+
 // ── Almacén seguro: genera/recupera la clave maestra del vault Stronghold ─────
 
 /// Devuelve una clave hex de 64 chars (256 bits) estable por dispositivo/usuario.
@@ -330,6 +332,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             leer_archivo_base64,
             abrir_pdf,
+            share::compartir_pdf,
             carpeta_penke_defecto,
             verificar_archivo,
             get_vault_key,

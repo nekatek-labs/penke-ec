@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, FileText, Eye, ExternalLink, FolderOpen, ShieldCheck, Trash2, History } from "lucide-react";
+import { Search, FileText, Eye, ExternalLink, FolderOpen, ShieldCheck, Trash2, History, Share2 } from "lucide-react";
 import { PdfViewerModal } from "../components/PdfViewerModal";
 import { Dialog } from "../components/ui";
 import { toast } from "../components/Toast";
 import { useHistory } from "../hooks/useHistory";
-import { openWithDefaultApp, revealInFolder, errorMessage } from "../lib/fileActions";
+import { openWithDefaultApp, revealInFolder, errorMessage, sharePdf, shareErrorMessage } from "../lib/fileActions";
 
 /** Sin tildes y en minúsculas, para buscar "pena" y encontrar "PEÑA". */
 function normalizar(texto: string) {
@@ -99,6 +99,12 @@ export function HistorialPage() {
                       onClick={async () => { const r = await openWithDefaultApp(e.ruta); if (!r.ok) toast(errorMessage(r.errorType!), "error"); }}
                       className="inline-flex items-center gap-1.5 h-9 px-2.5 text-xs font-medium text-slate-700 hover:text-blue-700 hover:bg-blue-50 rounded-lg">
                       <ExternalLink size={14} aria-hidden /> Abrir
+                    </button>
+                    <button
+                      onClick={async () => { const r = await sharePdf(e.ruta); if (!r.ok) toast(shareErrorMessage(r.errorType), "error"); }}
+                      aria-label={`Compartir ${e.nombre}`} title="Compartir por WhatsApp, correo…"
+                      className="w-9 h-9 flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg">
+                      <Share2 size={15} aria-hidden />
                     </button>
                     <button onClick={() => navigate("/verificar", { state: { doc: e.ruta } })}
                       aria-label={`Verificar ${e.nombre}`} title="Verificar firmas"

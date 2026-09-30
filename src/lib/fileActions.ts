@@ -43,6 +43,26 @@ export async function openWithDefaultApp(ruta: string): Promise<FileActionResult
   }
 }
 
+/**
+ * Abre el panel Compartir de Windows con el PDF: desde ahí se envía a WhatsApp,
+ * correo, Teams o a un equipo cercano. WhatsApp no acepta archivos por enlace.
+ */
+export async function sharePdf(ruta: string): Promise<FileActionResult> {
+  try {
+    await invoke("compartir_pdf", { ruta });
+    return { ok: true };
+  } catch (err) {
+    const rawMessage = err instanceof Error ? err.message : String(err);
+    console.error("[fileActions] sharePdf falló:", rawMessage);
+    return { ok: false, errorType: classifyError(err), rawMessage };
+  }
+}
+
+/** Mensaje para el usuario cuando no se pudo compartir. */
+export function shareErrorMessage(errorType?: FileErrorType): string {
+  return errorType === "FILE_NOT_FOUND" ? errorMessage("FILE_NOT_FOUND") : "No se pudo abrir el panel para compartir.";
+}
+
 export async function revealInFolder(ruta: string): Promise<FileActionResult> {
   try {
     await revealItemInDir(ruta);

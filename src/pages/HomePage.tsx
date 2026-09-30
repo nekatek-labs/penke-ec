@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, FolderOpen, Clock, ArrowRight, Settings2, AlertTriangle, Eye, ExternalLink } from "lucide-react";
+import { FileText, FolderOpen, Clock, ArrowRight, Settings2, AlertTriangle, Eye, ExternalLink, Share2 } from "lucide-react";
 import { DropZone }             from "../components/DropZone";
 import { PdfViewerModal }       from "../components/PdfViewerModal";
-import { openWithDefaultApp, revealInFolder, errorMessage } from "../lib/fileActions";
+import { openWithDefaultApp, revealInFolder, errorMessage, sharePdf, shareErrorMessage } from "../lib/fileActions";
 import { toast }                from "../components/Toast";
 import { usePresets, type Preset } from "../hooks/usePresets";
 import { useHistory }           from "../hooks/useHistory";
@@ -166,6 +166,17 @@ export function HomePage() {
                     className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-slate-700 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                   >
                     <ExternalLink size={14} aria-hidden /> Abrir
+                  </button>
+                  <button
+                    onClick={async () => {
+                      const r = await sharePdf(e.ruta);
+                      if (!r.ok) toast(shareErrorMessage(r.errorType), "error");
+                    }}
+                    aria-label={`Compartir ${e.nombre}`}
+                    title="Compartir por WhatsApp, correo…"
+                    className="w-9 h-9 flex items-center justify-center text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                  >
+                    <Share2 size={15} aria-hidden />
                   </button>
                   <button
                     onClick={async () => {
