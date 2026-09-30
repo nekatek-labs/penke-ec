@@ -64,6 +64,8 @@ export interface FirmarRequest {
   stampLeft?: number;
   /** Borde inferior del sello en coords PDF (lower-left). El backend convierte al anclaje de FirmaEC. */
   stampBottom?: number;
+  /** Escala proporcional del sello (0.55–2); 1 = 170 × 56 pt. */
+  stampScale?: number;
   /** Carpeta base donde se creará {carpetaBaseUsuario}/Penké Firmas/{nombre}_penke.pdf */
   carpetaBaseUsuario?: string;
   /** QR con URL de verificación en lugar de texto. */
@@ -121,6 +123,8 @@ export interface PlacementInfoResponse {
     heightPt: number;
     anchor: "LOWER_LEFT";
     type: string;
+    minScale?: number;
+    maxScale?: number;
   };
   defaultPosition: {
     left: number;

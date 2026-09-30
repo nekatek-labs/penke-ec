@@ -6,14 +6,13 @@
 export const DEFAULT_STAMP_W_PT = 170;
 export const DEFAULT_STAMP_H_PT = 56;
 
-export type Corner = "BL" | "BR" | "TL" | "TR";
+/** Escala proporcional permitida (igual que StampGeometry en el backend). */
+export const STAMP_MIN_SCALE = 0.55;
+export const STAMP_MAX_SCALE = 2.0;
+/** Por debajo de esta escala el QR impreso puede costar leerlo. */
+export const STAMP_QR_WARN_SCALE = 0.75;
 
-export const CORNER_LABELS: Record<Corner, string> = {
-  BL: "↙ Inf. izq.",
-  BR: "↘ Inf. der.",
-  TL: "↖ Sup. izq.",
-  TR: "↗ Sup. der.",
-};
+export type Corner = "BL" | "BR" | "TL" | "TR";
 
 /**
  * Calcula la posición lower-left del sello en coords PDF para cada esquina.

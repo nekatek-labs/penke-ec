@@ -9,7 +9,8 @@ import { StepResult }     from "./StepResult";
 import type { FirmarResponse } from "../../lib/api";
 
 /** Posición del sello en coords PDF (lower-left). El backend convierte al anclaje nativo de FirmaEC. */
-export interface StampPos { pagina: number; left: number; bottom: number; }
+/** Posición del sello en puntos PDF (esquina inferior izquierda) y escala proporcional (1 = 170 × 56 pt). */
+export interface StampPos { pagina: number; left: number; bottom: number; scale: number; }
 
 export type SignResult =
   | { kind: "single"; response: FirmarResponse }

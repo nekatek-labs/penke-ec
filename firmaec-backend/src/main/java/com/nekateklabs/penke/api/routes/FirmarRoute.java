@@ -57,6 +57,12 @@ public class FirmarRoute implements Handler {
         return v != null ? v.toString() : def;
     }
 
+    private static double dec(Map<String, Object> body, String key, double def) {
+        Object v = body.get(key);
+        if (v instanceof Number n) return n.doubleValue();
+        try { return v != null ? Double.parseDouble(v.toString()) : def; } catch (Exception e) { return def; }
+    }
+
     private static int num(Map<String, Object> body, String key, int def) {
         Object v = body.get(key);
         if (v == null) return def;
@@ -70,7 +76,8 @@ public class FirmarRoute implements Handler {
 
     private Firma firmar(
         KeyStore ks, String alias, char[] password, X509Certificate cert, Path documento, boolean conSello,
-        int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion, boolean qrVerificable
+        int pagina, int stampLeft, int stampBottom, float stampW, float stampH,
+        String razonFirma, String localizacion, boolean qrVerificable
     ) throws Exception {
         PrivateKey key = (PrivateKey) ks.getKey(alias, password);
         Certificate[] chain = ks.getCertificateChain(alias);
@@ -89,7 +96,7 @@ public class FirmarRoute implements Handler {
 
         PenkeSigner.Request request = new PenkeSigner.Request(
             perfil.nombre(), razonFirma, localizacion, GregorianCalendar.from(ahora),
-            pagina, stampLeft, stampBottom, StampGeometry.WIDTH_PT, StampGeometry.HEIGHT_PT,
+            pagina, stampLeft, stampBottom, stampW, stampH,
             painter
         );
         byte[] pdf = new PenkeSigner(cms).sign(documento, request);
@@ -120,6 +127,10 @@ public class FirmarRoute implements Handler {
         // stampLeft/stampBottom: lower-left en coords PDF (el frontend siempre envía lower-left)
         int    stampLeft   = num(body, "stampLeft",   0);
         int    stampBottom = num(body, "stampBottom", 0);
+        // Escala proporcional del sello elegida al posicionarlo (1 = 170 × 56 pt)
+        double stampScale  = StampGeometry.clampScale(dec(body, "stampScale", 1.0));
+        float  stampW      = StampGeometry.width(stampScale);
+        float  stampH      = StampGeometry.height(stampScale);
         boolean conSello   = estampado != null && !estampado.isBlank();
 
         // Aceptar tanto el campo nuevo como el viejo para compatibilidad con perfiles anteriores
@@ -193,12 +204,12 @@ public class FirmarRoute implements Handler {
                 float pageRight = box.getUpperRightX(), pageTop = box.getUpperRightY();
                 boolean outOfBounds =
                     stampLeft                              < pageLeft   ||
-                    stampLeft   + StampGeometry.WIDTH_PT   > pageRight  ||
+                    stampLeft   + stampW                   > pageRight  ||
                     stampBottom                            < pageBottom ||
-                    stampBottom + StampGeometry.HEIGHT_PT  > pageTop;
+                    stampBottom + stampH                   > pageTop;
                 if (outOfBounds) {
-                    int sugLeft   = (int) Math.max(pageLeft,  Math.min(pageRight - StampGeometry.WIDTH_PT  - StampGeometry.MARGIN_PT, stampLeft));
-                    int sugBottom = (int) Math.max(pageBottom, Math.min(pageTop  - StampGeometry.HEIGHT_PT - StampGeometry.MARGIN_PT, stampBottom));
+                    int sugLeft   = (int) Math.max(pageLeft,  Math.min(pageRight - stampW - StampGeometry.MARGIN_PT, stampLeft));
+                    int sugBottom = (int) Math.max(pageBottom, Math.min(pageTop  - stampH - StampGeometry.MARGIN_PT, stampBottom));
                     ctx.status(400).json(Map.of(
                         "code",            "STAMP_OUT_OF_BOUNDS",
                         "error",           "La firma quedaría parcialmente fuera de la página.",
@@ -212,7 +223,7 @@ public class FirmarRoute implements Handler {
 
         char[] password = (clave != null && !clave.isEmpty()) ? clave.toCharArray() : null;
         Firma firma = firmar(ks, alias, password, cert, doc.toPath(), conSello,
-            pagina, stampLeft, stampBottom, razonFirma, localizacion, qrVerificable);
+            pagina, stampLeft, stampBottom, stampW, stampH, razonFirma, localizacion, qrVerificable);
         byte[] firmado = firma.pdf();
 
         // Carpeta base: la indicada por el usuario o Documentos del sistema
@@ -289,10 +300,11 @@ public class FirmarRoute implements Handler {
             pu.put("page",     pagina);
             pu.put("left",     stampLeft);
             pu.put("bottom",   stampBottom);
-            pu.put("right",    stampLeft + StampGeometry.WIDTH_PT);
-            pu.put("top",      stampBottom + StampGeometry.HEIGHT_PT);
-            pu.put("widthPt",  StampGeometry.WIDTH_PT);
-            pu.put("heightPt", StampGeometry.HEIGHT_PT);
+            pu.put("right",    stampLeft + stampW);
+            pu.put("top",      stampBottom + stampH);
+            pu.put("widthPt",  stampW);
+            pu.put("heightPt", stampH);
+            pu.put("scale",    stampScale);
             resp.put("placementUsed", pu);
         }
 

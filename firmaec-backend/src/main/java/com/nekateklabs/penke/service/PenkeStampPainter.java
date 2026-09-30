@@ -11,6 +11,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.util.Matrix;
+import com.nekateklabs.penke.api.StampGeometry;
 
 import java.awt.Color;
 import java.io.IOException;
@@ -77,6 +79,16 @@ public class PenkeStampPainter implements PenkeSigner.StampPainter {
 
     @Override
     public void paint(PDDocument doc, PDPageContentStream cs, float width, float height) throws IOException {
+        // El sello se diseña en su geometría base y se escala de forma uniforme:
+        // así se ve igual en cualquier tamaño que elija el usuario.
+        float s = Math.min(width / StampGeometry.WIDTH_PT, height / StampGeometry.HEIGHT_PT);
+        cs.saveGraphicsState();
+        cs.transform(Matrix.getScaleInstance(s, s));
+        paintBase(cs, StampGeometry.WIDTH_PT, StampGeometry.HEIGHT_PT);
+        cs.restoreGraphicsState();
+    }
+
+    private void paintBase(PDPageContentStream cs, float width, float height) throws IOException {
         PDFont regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
         PDFont bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
 

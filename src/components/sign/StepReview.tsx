@@ -103,6 +103,7 @@ export function StepReview({
       pagina:      stampPos?.pagina ?? 1,
       stampLeft:   stampPos?.left   ?? 0,
       stampBottom: stampPos?.bottom ?? 0,
+      stampScale:  stampPos?.scale  ?? 1,
       carpetaBaseUsuario: profile.carpetaBaseUsuario,
       qrVerificable: profile.qrVerificable ?? false,
     };

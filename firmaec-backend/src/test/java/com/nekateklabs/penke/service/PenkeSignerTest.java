@@ -150,6 +150,20 @@ class PenkeSignerTest {
     }
 
     @Test
+    void sello_escalado_ocupa_el_tamano_pedido() throws Exception {
+        float w = com.nekateklabs.penke.api.StampGeometry.width(0.6f);
+        float h = com.nekateklabs.penke.api.StampGeometry.height(0.6f);
+        byte[] firmado = signer().sign(pdfDePrueba(), new PenkeSigner.Request("MARÍA JOSÉ PEÑA", "", "", Calendar.getInstance(),
+            1, 50, 50, w, h, new PenkeStampPainter(PERSONA, "30/09/2026", "https://penke.nekateklabs.com/v/x")));
+        assertEquals(1, verificarTodas(firmado).size());
+        try (PDDocument doc = Loader.loadPDF(firmado)) {
+            PDRectangle r = doc.getSignatureFields().get(0).getWidgets().get(0).getRectangle();
+            assertEquals(102, r.getWidth(), 0.01);
+            assertEquals(33.6, r.getHeight(), 0.01);
+        }
+    }
+
+    @Test
     void segunda_firma_no_invalida_la_primera() throws Exception {
         byte[] primera = signer().sign(pdfDePrueba(), visible(1, 60, 60));
         Path intermedio = tmp.resolve("una-firma.pdf");

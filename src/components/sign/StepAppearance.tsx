@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, Crosshair, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crosshair, CheckCircle2 } from "lucide-react";
 import { Button } from "../ui";
-import { PdfViewerModal, type Corner } from "../PdfViewerModal";
-import { CORNER_LABELS } from "../../lib/stampGeometry";
+import { PdfViewerModal } from "../PdfViewerModal";
 import type { Preset } from "../../hooks/usePresets";
 import type { StampPos } from "./SignWizard";
 
@@ -16,20 +15,10 @@ interface Props {
 }
 
 export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, onNext }: Props) {
-  const [showViewer,    setShowViewer]    = useState(false);
-  const [pendingCorner, setPendingCorner] = useState<Corner | undefined>();
+  const [showViewer, setShowViewer] = useState(false);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { headingRef.current?.focus(); }, []);
-
-  function openModal(corner?: Corner) {
-    setPendingCorner(corner);
-    setShowViewer(true);
-  }
-
-  const stampLabel = stampPos
-    ? `Pág. ${stampPos.pagina} · (${Math.round(stampPos.left)}, ${Math.round(stampPos.bottom)})`
-    : null;
 
   return (
     <div className="space-y-5">
@@ -37,12 +26,11 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
         <PdfViewerModal
           ruta={doc}
           onClose={() => setShowViewer(false)}
-          onConfirmPosition={(pagina, left, bottom) => {
-            setStampPos({ pagina, left, bottom });
+          onConfirmPosition={(pagina, left, bottom, scale) => {
+            setStampPos({ pagina, left, bottom, scale });
             setShowViewer(false);
           }}
-          initialStamp={stampPos ? { pagina: stampPos.pagina, left: stampPos.left, bottom: stampPos.bottom } : null}
-          initialCorner={pendingCorner}
+          initialStamp={stampPos}
           estampado={profile.estampado}
           titular={profile.certTitular || profile.nombre}
         />
@@ -51,73 +39,37 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
       <div>
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600 mb-4 transition-colors">
+          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4 transition-colors">
           <ArrowLeft size={15} /> Documento
         </button>
         <h2 ref={headingRef} tabIndex={-1} className="text-base font-bold text-slate-800">
           ¿Dónde va la firma en el documento?
         </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          Arrastra el recuadro al lugar del documento donde quieres que aparezca tu sello.
+        <p className="text-sm text-slate-600 mt-1">
+          Abre el documento y haz clic donde quieres tu firma. Si el espacio es pequeño, puedes achicarla.
         </p>
       </div>
 
-      {/* Posiciones rápidas — abren el modal con esa esquina pre-seleccionada */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-3">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Posición rápida</p>
-        <div className="grid grid-cols-2 gap-2">
-          {(["BR", "BL", "TR", "TL"] as Corner[]).map((corner) => (
-            <button
-              key={corner}
-              onClick={() => openModal(corner)}
-              className="px-3 py-2.5 rounded-xl border text-sm font-medium transition-all text-left border-slate-200 text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
-            >
-              {CORNER_LABELS[corner]}
-            </button>
-          ))}
-        </div>
-
-        {/* Elegir manualmente */}
-        <button
-          onClick={() => openModal()}
-          className={[
-            "w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dashed text-sm font-medium transition-all",
-            stampPos
-              ? "border-blue-400 bg-blue-50 text-blue-700"
-              : "border-slate-300 text-slate-500 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50/50",
-          ].join(" ")}
-        >
-          <Crosshair size={14} /> Elegir manualmente en el documento
-        </button>
-
-        {/* Estado actual de la posición */}
-        {stampPos && (
-          <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-100">
-            <div>
-              <p className="text-xs text-slate-500">
-                Posición: <span className="font-mono text-slate-700">{stampLabel}</span>
-              </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">
-                Abre el visor para ajustar con <kbd className="font-mono">↑↓←→</kbd>
-              </p>
-            </div>
-            <button
-              onClick={() => setStampPos(null)}
-              aria-label="Restablecer posición"
-              className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors ml-4 flex-shrink-0">
-              <RotateCcw size={11} /> Restablecer
-            </button>
+      {stampPos ? (
+        <div className="flex items-center justify-between gap-4 px-5 py-4 rounded-2xl border border-green-200 bg-green-50">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 size={20} className="text-green-600 flex-shrink-0" aria-hidden />
+            <p className="text-sm text-slate-700">
+              Firma en la <strong>página {stampPos.pagina}</strong>
+              {stampPos.scale !== 1 && <> · tamaño {Math.round(stampPos.scale * 100)}%</>}
+            </p>
           </div>
-        )}
-      </div>
-
-      {!stampPos && (
-        <p className="text-xs text-slate-400 text-center">
-          Elige dónde va la firma para poder continuar.
-        </p>
+          <Button variant="secondary" size="sm" onClick={() => setShowViewer(true)}>Cambiar</Button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setShowViewer(true)}
+          className="w-full flex items-center justify-center gap-2 px-4 py-6 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/50 text-sm font-semibold text-blue-700 hover:border-blue-500 hover:bg-blue-50 transition-colors"
+        >
+          <Crosshair size={16} aria-hidden /> Ubicar la firma en el documento
+        </button>
       )}
 
-      {/* Navegación */}
       <div className="flex justify-between">
         <Button variant="secondary" onClick={onBack} icon={<ArrowLeft size={14} />}>Atrás</Button>
         <Button onClick={onNext} size="lg" disabled={!stampPos} icon={<ArrowRight size={14} />}>Continuar</Button>

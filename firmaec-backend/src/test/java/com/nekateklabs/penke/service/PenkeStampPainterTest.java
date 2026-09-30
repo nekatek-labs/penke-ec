@@ -134,16 +134,43 @@ class PenkeStampPainterTest {
 
     /** Dibuja el sello en una página del tamaño exacto y lee el QR a la resolución dada. */
     private static String leerQr(String payload, int dpi) throws Exception {
+        return leerQr(payload, dpi, 1.0);
+    }
+
+    /** Igual, con el sello escalado de forma proporcional. */
+    private static String leerQr(String payload, int dpi, double escala) throws Exception {
+        float w = StampGeometry.width(escala), h = StampGeometry.height(escala);
         try (PDDocument doc = new PDDocument()) {
-            PDPage page = new PDPage(new PDRectangle(W, H));
+            PDPage page = new PDPage(new PDRectangle(w, h));
             doc.addPage(page);
             try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
-                new PenkeStampPainter(EMPRESA, "30/09/2026", payload).paint(doc, cs, W, H);
+                new PenkeStampPainter(EMPRESA, "30/09/2026", payload).paint(doc, cs, w, h);
             }
             BufferedImage img = new PDFRenderer(doc).renderImageWithDPI(0, dpi);
             var bitmap = new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(img)));
             return new QRCodeReader().decode(bitmap).getText();
         }
+    }
+
+    @Test
+    void qr_de_sello_reducido_al_75_por_ciento_sigue_siendo_legible() throws Exception {
+        String url = "https://penke.nekateklabs.com/v/Q2hhcmxpZUNhcmRlbmFz";
+        assertEquals(url, leerQr(url, 300, 0.75));
+    }
+
+    @Test
+    void qr_de_sello_ampliado_se_puede_leer() throws Exception {
+        String url = "https://penke.nekateklabs.com/v/Q2hhcmxpZUNhcmRlbmFz";
+        assertEquals(url, leerQr(url, 150, 2.0));
+    }
+
+    @Test
+    void escala_se_limita_al_rango_permitido() {
+        assertEquals(StampGeometry.MIN_SCALE, StampGeometry.clampScale(0.1));
+        assertEquals(StampGeometry.MAX_SCALE, StampGeometry.clampScale(9));
+        assertEquals(1.0, StampGeometry.clampScale(Double.NaN));
+        assertEquals(1.0, StampGeometry.clampScale(-2));
+        assertEquals(170 * StampGeometry.MIN_SCALE, StampGeometry.width(0.5), 0.01, "0.5 se sube a MIN_SCALE");
     }
 
     @Test

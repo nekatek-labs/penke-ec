@@ -95,6 +95,8 @@ public class PlacementInfoRoute implements Handler {
         stampInfo.put("widthPt",  StampGeometry.WIDTH_PT);
         stampInfo.put("heightPt", StampGeometry.HEIGHT_PT);
         stampInfo.put("anchor",   "LOWER_LEFT");
+        stampInfo.put("minScale", StampGeometry.MIN_SCALE);
+        stampInfo.put("maxScale", StampGeometry.MAX_SCALE);
         stampInfo.put("type",     estampado != null ? estampado : "default");
 
         Map<String, Object> defaultPos = new HashMap<>();
