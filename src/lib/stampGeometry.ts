@@ -1,15 +1,10 @@
 /**
- * Geometría del sello de FirmaEC calibrada inspeccionando /Rect de PDFs firmados.
- * Tamaño: 110 × 36 pt. Anclaje en FirmaEC: UPPER_LEFT (puntoY = top).
- * El frontend siempre trabaja en lower-left; la conversión ocurre en FirmarRoute.java.
- *
- * Tipos confirmados con FirmaEC 5.1.0:
- *   QR       — 110 × 36 pt (confirmado)
- *   Simple   — 110 × 36 pt (pendiente de verificar)
- *   Avanzada — 110 × 36 pt (pendiente de verificar)
+ * Geometría del sello de Penké en puntos PDF: 170 × 56 pt, anclado en la
+ * esquina inferior izquierda (lower-left). El backend la confirma en
+ * /pdf/placement-info; estos valores son el respaldo si no responde.
  */
-export const DEFAULT_STAMP_W_PT = 110;
-export const DEFAULT_STAMP_H_PT = 36;
+export const DEFAULT_STAMP_W_PT = 170;
+export const DEFAULT_STAMP_H_PT = 56;
 
 export type Corner = "BL" | "BR" | "TL" | "TR";
 

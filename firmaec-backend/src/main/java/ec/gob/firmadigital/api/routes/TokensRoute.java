@@ -1,7 +1,6 @@
 package ec.gob.firmadigital.api.routes;
 
-import ec.gob.firmadigital.libreria.certificate.CertEcUtils;
-import ec.gob.firmadigital.libreria.certificate.to.DatosUsuario;
+import ec.gob.firmadigital.service.CertProfile;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 
@@ -28,26 +27,15 @@ public class TokensRoute implements Handler {
                     Map<String, String> info = new HashMap<>();
                     info.put("alias", alias);
                     info.put("validoHasta", sdf.format(cert.getNotAfter()));
-                    DatosUsuario datos = CertEcUtils.getDatosUsuarios(cert);
-                    if (datos != null) {
-                        info.put("nombre", safe(datos.getNombre() + " " + datos.getApellido()));
-                        info.put("cedula",      safe(datos.getCedula()));
-                        info.put("cargo",       safe(datos.getCargo()));
-                        info.put("institucion", safe(datos.getInstitucion()));
-                    } else {
-                        String dn = cert.getSubjectX500Principal().getName();
-                        String cn = Arrays.stream(dn.split(","))
-                            .filter(p -> p.trim().startsWith("CN="))
-                            .map(p -> p.trim().substring(3))
-                            .findFirst().orElse(alias);
-                        info.put("nombre", cn); info.put("cedula", "");
-                        info.put("cargo", "");  info.put("institucion", "");
-                    }
+                    CertProfile perfil = CertProfile.from(cert);
+                    info.put("nombre",      perfil.nombre());
+                    info.put("cedula",      perfil.cedula());
+                    info.put("cargo",       perfil.cargo());
+                    info.put("institucion", perfil.razonSocial());
                     tokens.add(info);
                 } catch (Exception ignored) {}
             }
         } catch (Exception ignored) {}
         ctx.json(Map.of("tokens", tokens));
     }
-    private static String safe(String s) { return s != null ? s.trim() : ""; }
 }

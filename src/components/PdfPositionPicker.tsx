@@ -123,7 +123,7 @@ export function PdfPositionPicker({ rutaDocumento, onConfirm, onClose }: Props) 
     if (!stampPos || !viewport) return;
     // Convertir coordenadas de canvas → puntos PDF
     const [pdfX, pdfY] = viewport.convertToPdfPoint(stampPos.x, stampPos.y);
-    // pdfY ya viene en sistema PDF (origen abajo), FirmaDigital.firmar() lo espera así
+    // pdfY ya viene en sistema PDF (origen abajo), como lo espera el backend
     onConfirm(pagina, Math.round(pdfX), Math.round(pdfY));
   }, [stampPos, viewport, pagina, onConfirm]);
 

@@ -1,14 +1,13 @@
 package ec.gob.firmadigital.api.routes;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.itextpdf.kernel.geom.Rectangle;
-import com.itextpdf.kernel.pdf.PdfDocument;
-import com.itextpdf.kernel.pdf.PdfPage;
-import com.itextpdf.kernel.pdf.PdfReader;
-import ec.gob.firmadigital.api.SigningEngine;
 import ec.gob.firmadigital.api.StampGeometry;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 
 import java.io.File;
 import java.util.HashMap;
@@ -20,7 +19,7 @@ import java.util.Map;
  * Devuelve las dimensiones reales de la página y la geometría del sello para
  * que el frontend pueda posicionar el overlay exactamente donde irá la firma.
  *
- * Request: { rutaDocumento, pagina?, estampado?, motor? }
+ * Request: { rutaDocumento, pagina?, estampado? }
  * Response: { page, stamp, defaultPosition }
  */
 public class PlacementInfoRoute implements Handler {
@@ -47,15 +46,9 @@ public class PlacementInfoRoute implements Handler {
         String rutaDocumento = str(body, "rutaDocumento", null);
         int    pagina        = num(body, "pagina", 1);
         String estampado     = str(body, "estampado", null);
-        String motorId       = str(body, "motor", null);
-        SigningEngine motor  = SigningEngine.fromId(motorId);
 
         if (rutaDocumento == null) {
             ctx.status(400).json(Map.of("code", "MISSING_FIELD", "error", "Falta campo obligatorio: rutaDocumento"));
-            return;
-        }
-        if (motor == null) {
-            ctx.status(400).json(Map.of("code", "INVALID_ENGINE", "error", "Motor de firma desconocido: " + motorId));
             return;
         }
 
@@ -68,10 +61,9 @@ public class PlacementInfoRoute implements Handler {
             return;
         }
 
-        float boxLeft, boxBottom, boxRight, boxTop;
-        int   rotation, numPages;
-
-        try (PdfDocument pdfDoc = new PdfDocument(new PdfReader(rutaDocumento))) {
+        PDRectangle box;
+        int rotation, numPages;
+        try (PDDocument pdfDoc = Loader.loadPDF(docFile)) {
             numPages = pdfDoc.getNumberOfPages();
             if (pagina < 1 || pagina > numPages) {
                 ctx.status(400).json(Map.of(
@@ -80,39 +72,30 @@ public class PlacementInfoRoute implements Handler {
                 ));
                 return;
             }
-            PdfPage   page = pdfDoc.getPage(pagina);
-            // CropBox define el área visible real; si no existe, usar MediaBox.
+            PDPage page = pdfDoc.getPage(pagina - 1);
+            // CropBox define el área visible real (PDFBox devuelve el MediaBox si no existe).
             // No se invierte por rotación: convertToPdfPoint() de PDF.js tampoco lo hace.
-            Rectangle box = page.getCropBox();
-            if (box == null) box = page.getMediaBox();
-            rotation  = page.getRotation();
-            boxLeft   = box.getLeft();
-            boxBottom = box.getBottom();
-            boxRight  = box.getRight();
-            boxTop    = box.getTop();
+            box = page.getCropBox();
+            rotation = page.getRotation();
         }
 
         // Posición por defecto: esquina inferior derecha con margen (lower-left).
-        int defaultLeft   = Math.round(boxRight - motor.widthPt - StampGeometry.MARGIN_PT);
-        int defaultBottom = Math.round(boxBottom + StampGeometry.MARGIN_PT);
+        int defaultLeft   = Math.round(box.getUpperRightX() - StampGeometry.WIDTH_PT - StampGeometry.MARGIN_PT);
+        int defaultBottom = Math.round(box.getLowerLeftY() + StampGeometry.MARGIN_PT);
 
         Map<String, Object> pageInfo = new HashMap<>();
-        pageInfo.put("left",     boxLeft);
-        pageInfo.put("bottom",   boxBottom);
-        pageInfo.put("right",    boxRight);
-        pageInfo.put("top",      boxTop);
+        pageInfo.put("left",     box.getLowerLeftX());
+        pageInfo.put("bottom",   box.getLowerLeftY());
+        pageInfo.put("right",    box.getUpperRightX());
+        pageInfo.put("top",      box.getUpperRightY());
         pageInfo.put("rotation", rotation);
         pageInfo.put("numPages", numPages);
 
         Map<String, Object> stampInfo = new HashMap<>();
-        stampInfo.put("widthPt",  motor.widthPt);
-        stampInfo.put("heightPt", motor.heightPt);
-        stampInfo.put("engine",   motor.id);
-        // Anclaje LOWER_LEFT confirmado inspeccionando /Rect vs puntoX,puntoY de una firma real
-        // anchor=LOWER_LEFT: el contrato con el frontend es lower-left.
-        // La conversión a UPPER_LEFT para FirmaEC ocurre en FirmarRoute.
-        stampInfo.put("anchor", "LOWER_LEFT");
-        stampInfo.put("type",   estampado != null ? estampado : "default");
+        stampInfo.put("widthPt",  StampGeometry.WIDTH_PT);
+        stampInfo.put("heightPt", StampGeometry.HEIGHT_PT);
+        stampInfo.put("anchor",   "LOWER_LEFT");
+        stampInfo.put("type",     estampado != null ? estampado : "default");
 
         Map<String, Object> defaultPos = new HashMap<>();
         defaultPos.put("left",   defaultLeft);

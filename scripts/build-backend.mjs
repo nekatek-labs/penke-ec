@@ -8,8 +8,7 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(__dirname, "..");
 
-const firmadorJar = join(projectRoot, "firmaec-backend", "libs", "firmador-5.1.0.jar");
-const targetJar   = join(projectRoot, "firmaec-backend", "target", "firmaec-backend.jar");
+const targetJar  = join(projectRoot, "firmaec-backend", "target", "firmaec-backend.jar");
 const destJar     = join(projectRoot, "src-tauri", "resources", "firmaec-backend.jar");
 
 // En Windows mvn puede no estar en PATH — buscamos en ubicaciones conocidas
@@ -26,26 +25,6 @@ function resolveMvn() {
   return "mvn"; // asumir que está en PATH (CI con setup-java lo pone ahí)
 }
 const mvn = process.env.MAVEN_CMD ?? resolveMvn();
-
-// Instalar firmador en el repo Maven local si no está disponible
-// (necesario en CI y en máquinas sin el JAR previo en ~/.m2)
-console.log("Instalando dependencia firmador:5.1.0 en repo Maven local...");
-if (!existsSync(firmadorJar)) {
-  console.error(`ERROR: ${firmadorJar} no existe. El JAR de FirmaEC debe estar en firmaec-backend/libs/`);
-  process.exit(1);
-}
-execSync(
-  [
-    `"${mvn}" install:install-file`,
-    `-Dfile="${firmadorJar}"`,
-    "-DgroupId=ec.gob.firmadigital",
-    "-DartifactId=firmador",
-    "-Dversion=5.1.0",
-    "-Dpackaging=jar",
-    "-e",
-  ].join(" "),
-  { cwd: projectRoot, stdio: "inherit", shell: true }
-);
 
 console.log("Compilando backend Java...");
 execSync(`"${mvn}" -f firmaec-backend/pom.xml clean package -e`, {

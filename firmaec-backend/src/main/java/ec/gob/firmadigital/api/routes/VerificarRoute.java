@@ -1,10 +1,7 @@
 package ec.gob.firmadigital.api.routes;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ec.gob.firmadigital.libreria.certificate.to.Certificado;
-import ec.gob.firmadigital.libreria.certificate.to.Documento;
-import ec.gob.firmadigital.libreria.utils.Utils;
-import ec.gob.firmadigital.utils.PropertiesUtils;
+import ec.gob.firmadigital.service.PdfSignatureVerifier;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 
@@ -15,6 +12,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * POST /verificar { rutaDocumento }
+ * → { firmas: [{ cedula, firmante, entidad, fecha, estado, razon, aviso }], docValido }
+ */
 public class VerificarRoute implements Handler {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -37,37 +38,21 @@ public class VerificarRoute implements Handler {
             return;
         }
 
-        Documento documento = Utils.verificarDocumento(doc, PropertiesUtils.versionBase64());
-        List<Certificado> certs = documento.getCertificados();
+        PdfSignatureVerifier.Resultado resultado = PdfSignatureVerifier.verificar(doc.toPath());
 
         List<Map<String, Object>> firmas = new ArrayList<>();
-        for (Certificado c : certs) {
-            boolean valido = Utils.validarFirma(
-                c.getValidFrom(), c.getValidTo(), c.getSignGenerated(), c.getRevocated()
-            );
-
-            String apellido = c.getDatosUsuario() != null && c.getDatosUsuario().getApellido() != null
-                ? c.getDatosUsuario().getApellido() : "";
-            String nombre = c.getDatosUsuario() != null && c.getDatosUsuario().getNombre() != null
-                ? c.getDatosUsuario().getNombre() : "";
-            String cedula = c.getDatosUsuario() != null && c.getDatosUsuario().getCedula() != null
-                ? c.getDatosUsuario().getCedula() : "";
-            String fecha = c.getSignGenerated() != null ? sdf.format(c.getSignGenerated().getTime()) : "-";
-
+        for (PdfSignatureVerifier.Firma f : resultado.firmas()) {
             Map<String, Object> firma = new HashMap<>();
-            firma.put("cedula",   cedula);
-            firma.put("firmante", (nombre + " " + apellido).trim());
-            firma.put("entidad",  c.getIssuedBy() != null ? c.getIssuedBy() : "");
-            firma.put("fecha",    fecha);
-            firma.put("estado",   valido ? "valida" : "invalida");
-            firma.put("razon",    c.getDocReason() != null ? c.getDocReason() : "");
+            firma.put("cedula",   f.titular().cedula());
+            firma.put("firmante", f.titular().nombre());
+            firma.put("entidad",  f.entidad());
+            firma.put("fecha",    f.fecha() != null ? sdf.format(f.fecha()) : "-");
+            firma.put("estado",   f.valida() ? "valida" : "invalida");
+            firma.put("razon",    f.razon());
+            firma.put("aviso",    f.aviso());
             firmas.add(firma);
         }
 
-        Boolean docValidate = documento.getDocValidate();
-        ctx.json(Map.of(
-            "firmas",    firmas,
-            "docValido", docValidate != null && docValidate
-        ));
+        ctx.json(Map.of("firmas", firmas, "docValido", resultado.documentoValido()));
     }
 }

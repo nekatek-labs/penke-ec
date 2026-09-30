@@ -39,11 +39,30 @@
             <version>2.17.1</version>
         </dependency>
 
-        <!-- FirmaEC 5.1 (lógica de firma oficial) -->
+        <!-- PDF: firma PAdES, sello y lectura de firmas (Apache 2.0) -->
         <dependency>
-            <groupId>ec.gob.firmadigital</groupId>
-            <artifactId>firmador</artifactId>
-            <version>5.1.0</version>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.6</version>
+        </dependency>
+
+        <!-- CMS, certificados, OCSP y CRL (licencia MIT) -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.80</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <version>1.80</version>
+        </dependency>
+
+        <!-- QR del sello (Apache 2.0) -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
         </dependency>
 
         <!-- Tests -->
@@ -51,6 +70,12 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.10.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>javase</artifactId>
+            <version>3.5.3</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

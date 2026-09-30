@@ -4,7 +4,7 @@ import com.google.zxing.BinaryBitmap;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.qrcode.QRCodeReader;
-import ec.gob.firmadigital.api.SigningEngine;
+import ec.gob.firmadigital.api.StampGeometry;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -27,8 +27,8 @@ class PenkeStampPainterTest {
     static final PDFont REGULAR = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     static final PDFont BOLD = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
 
-    static final float W = SigningEngine.PENKE.widthPt;
-    static final float H = SigningEngine.PENKE.heightPt;
+    static final float W = StampGeometry.WIDTH_PT;
+    static final float H = StampGeometry.HEIGHT_PT;
     static final float TEXT_W = W - PenkeStampPainter.BORDER - 2 * PenkeStampPainter.PAD;
     static final float TEXT_W_QR = TEXT_W - (H - 2 * PenkeStampPainter.PAD) - PenkeStampPainter.PAD;
     static final float AVAILABLE = H - 2 * PenkeStampPainter.PAD;
@@ -57,7 +57,10 @@ class PenkeStampPainterTest {
         "Persona Natural (EXT),     PERSONA_NATURAL",
         "Miembro de Empresa,        MIEMBRO_EMPRESA",
         "Sello Electrónico,         SELLO_ELECTRONICO",
-        "Funcionario Público,       OTRO",
+        "Funcionario Público,       FUNCIONARIO_PUBLICO",
+        "https://firmaseguraec.com/politicas_representante_legal, REPRESENTANTE_LEGAL",
+        "Certificado de Persona Natural, PERSONA_NATURAL",
+        "Política genérica,         OTRO",
     })
     void tipo_de_certificado_se_clasifica(String texto, CertProfile.Tipo esperado) {
         assertEquals(esperado, CertProfile.tipo(texto));
@@ -173,16 +176,5 @@ class PenkeStampPainterTest {
         String texto = PenkeStampPainter.qrTexto(persona, "2026-09-30T13:06:00-05:00");
         assertTrue(texto.contains("C.I.: ******5678"), texto);
         assertFalse(texto.contains("1712345678"), "El QR no debe exponer la cédula completa");
-    }
-
-    // ── Motores ──────────────────────────────────────────────────────────────
-
-    @Test
-    void motor_se_resuelve_por_id() {
-        assertEquals(SigningEngine.PENKE, SigningEngine.fromId("penke"));
-        assertEquals(SigningEngine.FIRMAEC, SigningEngine.fromId("FirmaEC"));
-        assertNull(SigningEngine.fromId("otro"));
-        assertEquals(110, SigningEngine.FIRMAEC.widthPt);
-        assertEquals(36, SigningEngine.FIRMAEC.heightPt);
     }
 }

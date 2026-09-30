@@ -61,4 +61,4 @@ Usa las plantillas de issues en GitHub. Incluye siempre la versión de Penké EC
 
 ## Aviso legal
 
-Al contribuir, aceptas que tu código se distribuya bajo la misma licencia del proyecto (MIT, con la nota sobre GPL v3 por el uso de FirmaDigital). No incluyas código con licencias incompatibles.
+Al contribuir, aceptas que tu código se distribuya bajo la misma licencia del proyecto (MIT). No incluyas código con licencias incompatibles.

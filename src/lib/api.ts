@@ -55,7 +55,8 @@ export interface FirmarRequest {
   alias?: string;
   clave: string;
   tipoFirma: "archivo" | "token";
-  estampado?: "QR" | "Simple" | "Avanzada";
+  /** Cualquier valor no vacío dibuja el sello de Penké; vacío = firma invisible. */
+  estampado?: string;
   razonFirma?: string;
   localizacion?: string;
   pagina?: number;
@@ -65,9 +66,7 @@ export interface FirmarRequest {
   stampBottom?: number;
   /** Carpeta base donde se creará {carpetaBaseUsuario}/Penké Firmas/{nombre}_penke.pdf */
   carpetaBaseUsuario?: string;
-  /** "firmaec" (librería oficial) o "penke" (motor propio). Sin valor: el predeterminado del backend. */
-  motor?: "firmaec" | "penke";
-  /** Solo motor Penke: QR con URL de verificación en lugar de texto. */
+  /** QR con URL de verificación en lugar de texto. */
   qrVerificable?: boolean;
 }
 
@@ -98,8 +97,6 @@ export interface FirmarResponse {
   backendBuildId?: string;
   /** Posición efectiva del sello (solo cuando hay estampado visible). Útil para calibración. */
   placementUsed?: PlacementUsed;
-  /** Motor que firmó: "firmaec" o "penke". */
-  motor?: string;
   /** Presente cuando el sello lleva QR verificable. */
   verificacion?: Verificacion;
 }
@@ -108,7 +105,6 @@ export interface PlacementInfoRequest {
   rutaDocumento: string;
   pagina?: number;
   estampado?: string;
-  motor?: "firmaec" | "penke";
 }
 
 export interface PlacementInfoResponse {

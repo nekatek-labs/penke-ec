@@ -17,7 +17,7 @@ import { secureStore } from "../lib/secureStore";
 import { certStatus } from "../lib/certUtils";
 import { SignWizard } from "../components/sign/SignWizard";
 
-type Estampado = "QR" | "Simple" | "Avanzada" | "";
+type Estampado = "QR" | "";
 type ViewMode  = "profiles" | "new-profile" | "edit-profile" | "sign";
 
 // ─── ProfileCard ──────────────────────────────────────────────────────────────
@@ -328,10 +328,10 @@ function NewProfileForm({ onSave, onCancel }: {
         <div>
           <p className="text-xs font-medium text-slate-500 mb-2">Tipo de estampado</p>
           <div className="flex gap-2 flex-wrap">
-            {(["QR", "Simple", "Avanzada", ""] as Estampado[]).map((e) => (
+            {(["QR", ""] as Estampado[]).map((e) => (
               <button key={e} type="button" onClick={() => setEstampado(e)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${estampado === e ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"}`}>
-                {e || "Sin estampa"}
+                {e ? "Sello Penké" : "Sin sello"}
               </button>
             ))}
           </div>
@@ -406,9 +406,9 @@ function EditProfileForm({ profile, onSave, onCancel }: {
   const [nombre,   setNombre]   = useState(profile.nombre);
   const [razon,    setRazon]    = useState(profile.razon);
   const [lugar,    setLugar]    = useState(profile.lugar);
-  const [estampado, setEstampado] = useState<Estampado>((profile.estampado as Estampado) || "QR");
+  // Perfiles anteriores pueden tener "Simple" o "Avanzada": el motor de Penké tiene un único sello
+  const [estampado, setEstampado] = useState<Estampado>(profile.estampado ? "QR" : "");
   const [carpetaBaseUsuario, setCarpetaBaseUsuario] = useState(profile.carpetaBaseUsuario || "");
-  const [motor, setMotor] = useState<"firmaec" | "penke">(profile.motor ?? "firmaec");
   const [qrVerificable, setQrVerificable] = useState(profile.qrVerificable ?? false);
 
   async function elegirCarpeta() {
@@ -418,7 +418,7 @@ function EditProfileForm({ profile, onSave, onCancel }: {
 
   function save() {
     if (!nombre.trim()) { toast("Ingresa un nombre para el perfil", "error"); return; }
-    onSave({ nombre: nombre.trim(), razon, lugar, estampado, carpetaBaseUsuario: carpetaBaseUsuario || undefined, motor, qrVerificable });
+    onSave({ nombre: nombre.trim(), razon, lugar, estampado, carpetaBaseUsuario: carpetaBaseUsuario || undefined, qrVerificable });
   }
 
   const certName = (profile.tipoFirma ?? "archivo") === "token"
@@ -464,28 +464,12 @@ function EditProfileForm({ profile, onSave, onCancel }: {
           <SlidersHorizontal size={13} /> Ajustes de firma
         </label>
         <div>
-          <p className="text-xs font-medium text-slate-500 mb-2">Motor de firma</p>
-          <div className="grid grid-cols-2 gap-2">
-            {([
-              ["firmaec", "FirmaEC oficial", "Sello clásico de la librería del MINTEL"],
-              ["penke", "Penké (nuevo)", "Sello con QR, cargo, empresa y RUC"],
-            ] as const).map(([value, label, desc]) => (
-              <button key={value} type="button" onClick={() => setMotor(value)}
-                className={`text-left px-3 py-2 rounded-lg border transition-all ${motor === value ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white hover:border-blue-300"}`}>
-                <span className={`block text-xs font-semibold ${motor === value ? "text-blue-700" : "text-slate-700"}`}>{label}</span>
-                <span className="block text-[11px] text-slate-500 mt-0.5">{desc}</span>
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-1.5">Ambos producen firmas PAdES válidas en el validador de FirmaEC.</p>
-        </div>
-        <div>
           <p className="text-xs font-medium text-slate-500 mb-2">Tipo de estampado</p>
           <div className="flex gap-2 flex-wrap">
-            {(["QR", "Simple", "Avanzada", ""] as Estampado[]).map((e) => (
+            {(["QR", ""] as Estampado[]).map((e) => (
               <button key={e} type="button" onClick={() => setEstampado(e)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${estampado === e ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"}`}>
-                {e || "Sin estampa"}
+                {e ? "Sello Penké" : "Sin sello"}
               </button>
             ))}
           </div>
@@ -502,7 +486,7 @@ function EditProfileForm({ profile, onSave, onCancel }: {
             <LugarSelector value={lugar} onChange={setLugar} />
           </div>
         </div>
-        {estampado && motor === "penke" && (
+        {estampado && (
           <label className="flex items-start gap-3 pt-1 cursor-pointer">
             <input type="checkbox" checked={qrVerificable} onChange={(e) => setQrVerificable(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-400" />

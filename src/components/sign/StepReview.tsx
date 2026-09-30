@@ -97,14 +97,13 @@ export function StepReview({
       rutaCertificado: tipoFirma === "archivo" ? cert : undefined,
       alias: tipoFirma === "token" ? tokenAlias : undefined,
       clave, tipoFirma,
-      estampado: (profile.estampado as "QR" | "Simple" | "Avanzada") || undefined,
+      estampado: profile.estampado || undefined,
       razonFirma: profile.razon,
       localizacion: profile.lugar,
       pagina:      stampPos?.pagina ?? 1,
       stampLeft:   stampPos?.left   ?? 0,
       stampBottom: stampPos?.bottom ?? 0,
       carpetaBaseUsuario: profile.carpetaBaseUsuario,
-      motor: profile.motor,
       qrVerificable: profile.qrVerificable ?? false,
     };
   }

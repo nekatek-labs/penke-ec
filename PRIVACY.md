@@ -22,8 +22,10 @@ Los perfiles de firma, preferencias e historial se almacenan localmente. El usua
 
 ## Terceros y licencia
 
-Penké es software independiente y no es un producto oficial ni está afiliado a MINTEL Ecuador. Utiliza la librería FirmaDigital, distribuida por MINTEL bajo GPL v3, para el proceso criptográfico.
+Penké es software independiente y no es un producto oficial ni está afiliado a MINTEL Ecuador. Firma y valida con un motor propio basado en Apache PDFBox y Bouncy Castle.
+
+Al validar un certificado, Penké consulta los servicios OCSP o CRL que indica el propio certificado. Si activas el QR verificable en un perfil, tras cada firma se publica en penke.nekateklabs.com un registro con los datos del sello (nunca el PDF, el certificado ni la contraseña). El detalle está en https://penke.nekateklabs.com/privacidad.
 
 ## Contacto
 
-Para consultas sobre privacidad o seguridad, abre un issue en el [repositorio de Penké](https://github.com/CharlieCardenasToledo/penke-ec).
+Para consultas sobre privacidad o seguridad, escribe a [hola@nekateklabs.com](mailto:hola@nekateklabs.com).

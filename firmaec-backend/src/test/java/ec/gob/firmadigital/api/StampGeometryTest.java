@@ -1,20 +1,17 @@
 package ec.gob.firmadigital.api;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Pruebas de geometría del sello de FirmaEC 5.1.0.
+ * Pruebas de geometría del sello de Penké.
  *
  * Cubren:
- *  - Conversión lower-left ↔ UPPER_LEFT (anclaje real de FirmaEC)
  *  - Validación de límites con CropBox de origen variable
  *  - Páginas A4 portrait, Carta landscape, rotadas 90/270
  *  - Páginas con CropBox de origen distinto de cero
- *  - Clic cerca de cada borde (clamping)
+ *  - Clic cerca de cada borde
  */
 class StampGeometryTest {
 
@@ -22,9 +19,6 @@ class StampGeometryTest {
     static final int STAMP_H = StampGeometry.HEIGHT_PT;
 
     // ── Utilidades de geometría extraídas de FirmarRoute ────────────────────
-
-    /** Conversión lower-left → UPPER_LEFT (lo que envía FirmarRoute a FirmaEC). */
-    static int firmaEcY(int stampBottom) { return stampBottom + STAMP_H; }
 
     /** Validación de límites (misma lógica que FirmarRoute.java). */
     static boolean isOutOfBounds(int stampLeft, int stampBottom,
@@ -34,20 +28,6 @@ class StampGeometryTest {
             || stampLeft  + STAMP_W  > pageRight
             || stampBottom           < pageBottom
             || stampBottom + STAMP_H > pageTop;
-    }
-
-    // ── 1. Conversión de anclaje ─────────────────────────────────────────────
-
-    @Test
-    void firmaEcY_devuelveTop() {
-        // Valor real medido inspeccionando /Rect de PDF firmado con FirmaEC 5.1.0
-        assertEquals(625, firmaEcY(589));
-    }
-
-    @Test
-    void bottom_desde_firmaEcY() {
-        // Inverso: bottom = firmaEcY - stampH
-        assertEquals(589, firmaEcY(589) - STAMP_H);
     }
 
     // ── 2. Validación de límites — A4 portrait (595 × 842) ──────────────────
@@ -132,33 +112,4 @@ class StampGeometryTest {
         assertTrue(isOutOfBounds(19, 100, 20, 30, 615, 872));
     }
 
-    // ── 6. Detección automática de anclaje ───────────────────────────────────
-
-    @ParameterizedTest(name = "requestedLeft={0}, requestedBottom={1} → {2}")
-    @CsvSource({
-        "286, 589, LOWER_LEFT",  // puntoLeft=rectLeft, puntoBottom=rectBottom → LOWER_LEFT
-        "286, 625, UPPER_LEFT",  // puntoBottom=rectTop (lo que enviaba el código antes de la corrección)
-        "341, 607, CENTER",      // puntoLeft=cx, puntoBottom=cy
-    })
-    void anchorDetection(float reqLeft, float reqBottom, String expectedAnchor) {
-        // Sello real: left=286, bottom=589, right=396, top=625 (medido en PDF)
-        float rectLeft = 286, rectBottom = 589, rectRight = 396, rectTop = 625;
-        float cx = rectLeft  + (rectRight  - rectLeft)  / 2f; // 341
-        float cy = rectBottom + (rectTop   - rectBottom) / 2f; // 607
-
-        double TOL = 1.5;
-        boolean matchLeft   = Math.abs(rectLeft   - reqLeft)   < TOL;
-        boolean matchBottom = Math.abs(rectBottom - reqBottom) < TOL;
-        boolean matchTop    = Math.abs(rectTop    - reqBottom) < TOL;
-        boolean matchCxX    = Math.abs(cx         - reqLeft)   < TOL;
-        boolean matchCyY    = Math.abs(cy         - reqBottom) < TOL;
-
-        String anchor;
-        if      (matchLeft && matchTop)    anchor = "UPPER_LEFT";
-        else if (matchLeft && matchBottom) anchor = "LOWER_LEFT";
-        else if (matchCxX  && matchCyY)    anchor = "CENTER";
-        else                               anchor = "UNKNOWN";
-
-        assertEquals(expectedAnchor, anchor);
-    }
 }

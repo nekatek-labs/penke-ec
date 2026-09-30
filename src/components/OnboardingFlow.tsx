@@ -15,7 +15,7 @@ import { sessionStore } from "../hooks/useSessionStore";
 import { claveStoreKey, type Preset } from "../hooks/usePresets";
 import { secureStore } from "../lib/secureStore";
 
-type Estampado = "QR" | "Simple" | "Avanzada" | "";
+type Estampado = "QR" | "";
 type Step = "welcome" | "identity" | "verification" | "preferences" | "save" | "done";
 
 const STEP_INDEX: Partial<Record<Step, number>> = {
@@ -38,69 +38,27 @@ function parseCN(dn: string): string {
 
 // ─── Mini SVG previews de cada tipo de sello ─────────────────────────────────
 
-function MiniDocQR() {
+function MiniDocPenke() {
+  // Réplica del sello de Penké: borde fino, QR a la izquierda y datos del titular
   return (
     <svg viewBox="0 0 64 80" className="w-full h-full drop-shadow-sm">
       <rect x="2" y="2" width="60" height="76" rx="3" fill="white" stroke="#e2e8f0" strokeWidth="1.5" />
       {[10, 15, 20, 25, 30, 35].map((y) => (
         <rect key={y} x="7" y={y} width={y % 10 === 0 ? 38 : 48} height="2.5" rx="1.25" fill="#f1f5f9" />
       ))}
-      <rect x="37" y="52" width="22" height="22" rx="2" fill="#1e40af" />
-      <rect x="38.5" y="53.5" width="19" height="19" rx="1" fill="white" />
-      <rect x="40" y="55" width="5" height="5" fill="#1e40af" />
-      <rect x="51" y="55" width="5" height="5" fill="#1e40af" />
-      <rect x="40" y="66" width="5" height="5" fill="#1e40af" />
-      <rect x="46" y="60" width="3" height="3" fill="#1e40af" />
-      <rect x="51" y="63" width="2" height="2" fill="#1e40af" />
-      <rect x="53" y="66" width="3" height="3" fill="#1e40af" />
-      <rect x="51" y="70" width="2" height="2" fill="#1e40af" />
-      <rect x="7" y="55" width="27" height="1.5" rx="0.75" fill="#94a3b8" />
-      <rect x="7" y="59" width="20" height="1.5" rx="0.75" fill="#cbd5e1" />
-      <rect x="7" y="63" width="24" height="1.5" rx="0.75" fill="#cbd5e1" />
-      <rect x="7" y="67" width="16" height="1.5" rx="0.75" fill="#cbd5e1" />
-    </svg>
-  );
-}
-
-function MiniDocSimple() {
-  return (
-    <svg viewBox="0 0 64 80" className="w-full h-full drop-shadow-sm">
-      <rect x="2" y="2" width="60" height="76" rx="3" fill="white" stroke="#e2e8f0" strokeWidth="1.5" />
-      {[10, 15, 20, 25, 30].map((y) => (
-        <rect key={y} x="7" y={y} width={y % 10 === 0 ? 38 : 48} height="2.5" rx="1.25" fill="#f1f5f9" />
-      ))}
-      <line x1="7" y1="50" x2="57" y2="50" stroke="#cbd5e1" strokeWidth="0.75" />
-      <rect x="7" y="53" width="30" height="2.5" rx="1.25" fill="#94a3b8" />
-      <rect x="7" y="58.5" width="22" height="1.5" rx="0.75" fill="#cbd5e1" />
-      <rect x="7" y="62.5" width="35" height="1.5" rx="0.75" fill="#cbd5e1" />
-      <rect x="7" y="66.5" width="26" height="1.5" rx="0.75" fill="#cbd5e1" />
-      <rect x="7" y="70.5" width="42" height="1.5" rx="0.75" fill="#e2e8f0" />
-    </svg>
-  );
-}
-
-function MiniDocAvanzada() {
-  return (
-    <svg viewBox="0 0 64 80" className="w-full h-full drop-shadow-sm">
-      <rect x="2" y="2" width="60" height="76" rx="3" fill="white" stroke="#e2e8f0" strokeWidth="1.5" />
-      {[10, 15, 20, 25, 30].map((y) => (
-        <rect key={y} x="7" y={y} width={y % 10 === 0 ? 38 : 48} height="2.5" rx="1.25" fill="#f1f5f9" />
-      ))}
-      <rect x="4" y="47" width="56" height="29" rx="2.5" fill="#eff6ff" stroke="#bfdbfe" strokeWidth="1" />
-      <rect x="7" y="50" width="12" height="12" rx="2" fill="#bfdbfe" />
-      <rect x="8.5" y="51.5" width="9" height="9" rx="1" fill="#93c5fd" />
-      <rect x="22" y="51" width="20" height="2.5" rx="1.25" fill="#60a5fa" />
-      <rect x="22" y="56" width="27" height="1.5" rx="0.75" fill="#bfdbfe" />
-      <rect x="22" y="59.5" width="22" height="1.5" rx="0.75" fill="#bfdbfe" />
-      <rect x="48" y="50" width="10" height="10" rx="1.5" fill="#1e40af" />
-      <rect x="49" y="51" width="8" height="8" rx="0.75" fill="white" />
-      <rect x="50" y="52" width="2.5" height="2.5" fill="#1e40af" />
-      <rect x="54.5" y="52" width="2.5" height="2.5" fill="#1e40af" />
-      <rect x="50" y="56.5" width="2.5" height="2.5" fill="#1e40af" />
-      <rect x="6" y="65" width="52" height="0.75" fill="#bfdbfe" />
-      <rect x="6" y="67.5" width="38" height="1.5" rx="0.75" fill="#bfdbfe" />
-      <rect x="6" y="71" width="48" height="1.5" rx="0.75" fill="#bfdbfe" />
-      <rect x="6" y="74.5" width="30" height="1.5" rx="0.75" fill="#dbeafe" />
+      <rect x="5" y="52" width="54" height="20" rx="1" fill="none" stroke="#cbd5e1" strokeWidth="0.75" />
+      <rect x="7" y="54" width="16" height="16" fill="#0f172a" />
+      <rect x="8.5" y="55.5" width="13" height="13" fill="white" />
+      <rect x="9.5" y="56.5" width="4" height="4" fill="#0f172a" />
+      <rect x="16.5" y="56.5" width="4" height="4" fill="#0f172a" />
+      <rect x="9.5" y="63.5" width="4" height="4" fill="#0f172a" />
+      <rect x="15" y="62" width="2" height="2" fill="#0f172a" />
+      <rect x="18" y="65" width="2.5" height="2.5" fill="#0f172a" />
+      <rect x="26" y="55" width="16" height="1.2" rx="0.6" fill="#94a3b8" />
+      <rect x="26" y="58" width="29" height="2.2" rx="1.1" fill="#0f172a" />
+      <rect x="26" y="62" width="20" height="1.4" rx="0.7" fill="#64748b" />
+      <rect x="26" y="65" width="24" height="1.4" rx="0.7" fill="#64748b" />
+      <rect x="26" y="68.5" width="27" height="1.2" rx="0.6" fill="#2563eb" />
     </svg>
   );
 }
@@ -238,10 +196,8 @@ function StepBar({ current }: { current: number }) {
 // ─── Opciones de sello ────────────────────────────────────────────────────────
 
 const STAMP_OPTIONS: { value: Estampado; label: string; desc: string; recommended?: boolean; Preview: () => React.ReactElement }[] = [
-  { value: "QR",       label: "Con QR",    desc: "Código QR verificable en el documento",  recommended: true, Preview: MiniDocQR },
-  { value: "Simple",   label: "Simple",    desc: "Bloque de texto con datos del firmante",  Preview: MiniDocSimple },
-  { value: "Avanzada", label: "Avanzada",  desc: "Sello completo: logo, datos y QR",        Preview: MiniDocAvanzada },
-  { value: "",         label: "Sin sello", desc: "Firma invisible embebida en el PDF",       Preview: MiniDocSinSello },
+  { value: "QR", label: "Sello Penké", desc: "QR, tu nombre y, si aplica, cargo, empresa y RUC", recommended: true, Preview: MiniDocPenke },
+  { value: "",   label: "Sin sello",   desc: "Firma invisible embebida en el PDF",                Preview: MiniDocSinSello },
 ];
 
 // ─── Componente principal ─────────────────────────────────────────────────────

@@ -104,7 +104,7 @@ Penké EC
 ├── Frontend: React 19 + TypeScript + Tailwind CSS v4
 ├── Desktop:  Tauri 2 (Rust) — ventana nativa y acceso al sistema
 └── Backend:  Java 17 + Javalin — servicio local en 127.0.0.1:8765
-              └── FirmaDigital — lógica criptográfica de FirmaEC
+              └── Motor de firma propio: PDFBox + BouncyCastle (PAdES)
 ```
 
 El backend Java se inicia y se cierra junto con la aplicación. El instalador incluye el backend empaquetado, por lo que el usuario final no necesita instalar software adicional.
@@ -117,7 +117,9 @@ El backend Java se inicia y se cierra junto con la aplicación. El instalador in
 | Animaciones | Framer Motion |
 | Visor PDF | pdfjs-dist |
 | Backend | Java 17 + Javalin |
-| Criptografía | FirmaDigital — GPL v3 |
+| Firma PDF | Apache PDFBox 3 — PAdES `ETSI.CAdES.detached` |
+| Criptografía | Bouncy Castle (CMS, OCSP, CRL) |
+| QR | ZXing |
 
 ## Releases
 
@@ -157,12 +159,10 @@ Este proyecto es software independiente y **no es un producto oficial** del Mini
 
 “FirmaEC” y los logos asociados son marcas de MINTEL Ecuador.
 
-Este proyecto utiliza la librería **FirmaDigital**, distribuida por MINTEL bajo licencia **GNU GPL v3**, para realizar el proceso criptográfico de firma. La librería está disponible en [minka.gob.ec/mintel](https://minka.gob.ec/mintel/ge/firmaec/firmadigital-libreria).
+Penké firma y valida con un motor propio basado en Apache PDFBox y Bouncy Castle. Las firmas son PAdES estándar y se validan en el validador oficial FirmaEC. Los certificados se validan contra las entidades de certificación acreditadas en Ecuador (`firmaec-backend/src/main/resources/ca`), con consulta de revocación por OCSP o CRL.
 
 La validez de cada firma depende del certificado utilizado, su vigencia, la integridad del documento y la normativa aplicable. El software se proporciona “tal cual”, sin garantía de ningún tipo; su uso es responsabilidad exclusiva del usuario.
 
 ## Licencia
 
 MIT © 2025 Charlie Cárdenas Toledo
-
-> Debido al uso de componentes distribuidos bajo GPL v3, cualquier redistribución modificada debe cumplir también con los términos de dicha licencia.

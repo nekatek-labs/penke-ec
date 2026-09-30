@@ -1,22 +1,22 @@
 package ec.gob.firmadigital.api.routes;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ec.gob.firmadigital.libreria.certificate.CertEcUtils;
-import ec.gob.firmadigital.libreria.certificate.CertUtils;
-import ec.gob.firmadigital.libreria.certificate.to.DatosUsuario;
-import ec.gob.firmadigital.libreria.keystore.FileKeyStoreProvider;
-import ec.gob.firmadigital.libreria.utils.X509CertificateUtils;
-import ec.gob.firmadigital.utils.PropertiesUtils;
+import ec.gob.firmadigital.service.CertProfile;
+import ec.gob.firmadigital.service.CertValidator;
+import ec.gob.firmadigital.service.KeyStores;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 
+import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
+/** POST /validar { rutaCertificado, clave } → datos del titular y estado del certificado. */
 public class ValidarRoute implements Handler {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -34,37 +34,35 @@ public class ValidarRoute implements Handler {
             return;
         }
 
-        FileKeyStoreProvider ksp = new FileKeyStoreProvider(rutaCert);
-        KeyStore ks = ksp.getKeystore(clave.toCharArray());
-
-        if (ks == null) {
+        KeyStore ks;
+        try {
+            ks = KeyStores.pkcs12(Path.of(rutaCert), clave.toCharArray());
+        } catch (KeyStores.ClaveIncorrecta e) {
             ctx.status(400).json(Map.of("error", "No se pudo cargar el certificado. Verifica la contraseña."));
             return;
         }
 
-        String alias = CertUtils.seleccionarAlias(ks, null);
-        X509Certificate cert = CertUtils.getCert(ks, alias);
-
-        X509CertificateUtils validator = new X509CertificateUtils();
-        boolean valido = validator.validarX509Certificate(cert, null, PropertiesUtils.versionBase64());
-
-        DatosUsuario datos = CertEcUtils.getDatosUsuarios(cert);
-
-        boolean caducado = new Date().after(cert.getNotAfter());
-        boolean revocado = !valido && !caducado;
+        String alias = KeyStores.aliasDeFirma(ks);
+        X509Certificate cert = (X509Certificate) ks.getCertificate(alias);
+        CertValidator.Resultado resultado = CertValidator.validar(
+            cert, Arrays.asList(ks.getCertificateChain(alias)), new Date(), true);
+        CertProfile perfil = CertProfile.from(cert);
 
         Map<String, Object> resp = new HashMap<>();
-        resp.put("valido",      valido);
-        resp.put("cedula",      datos != null && datos.getCedula()     != null ? datos.getCedula()     : "");
-        resp.put("nombre",      datos != null && datos.getNombre()     != null ? datos.getNombre()     : "");
-        resp.put("apellido",    datos != null && datos.getApellido()   != null ? datos.getApellido()   : "");
-        resp.put("cargo",       datos != null && datos.getCargo()      != null ? datos.getCargo()      : "");
-        resp.put("institucion", datos != null && datos.getInstitucion()!= null ? datos.getInstitucion(): "");
+        // Sin respuesta de OCSP/CRL se acepta: la revocación se vuelve a consultar al firmar
+        resp.put("valido",      resultado.valido() || resultado.estado() == CertValidator.Estado.REVOCACION_DESCONOCIDA);
+        resp.put("cedula",      perfil.cedula());
+        resp.put("nombre",      perfil.nombre());
+        resp.put("apellido",    "");
+        resp.put("cargo",       perfil.cargo());
+        resp.put("institucion", perfil.razonSocial());
         resp.put("validoDesde", sdf.format(cert.getNotBefore()));
         resp.put("validoHasta", sdf.format(cert.getNotAfter()));
         resp.put("emisor",      cert.getIssuerX500Principal().getName());
-        resp.put("caducado",    caducado);
-        resp.put("revocado",    revocado);
+        resp.put("caducado",    resultado.estado() == CertValidator.Estado.CADUCADO);
+        resp.put("revocado",    resultado.estado() == CertValidator.Estado.REVOCADO);
+        resp.put("estado",      resultado.estado().name());
+        resp.put("detalle",     resultado.detalle());
 
         ctx.json(resp);
     }

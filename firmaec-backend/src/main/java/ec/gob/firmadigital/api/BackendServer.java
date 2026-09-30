@@ -2,7 +2,6 @@ package ec.gob.firmadigital.api;
 
 import ec.gob.firmadigital.api.BuildInfo;
 import ec.gob.firmadigital.api.routes.FirmarRoute;
-import ec.gob.firmadigital.api.routes.InspectSignaturesRoute;
 import ec.gob.firmadigital.api.routes.PlacementInfoRoute;
 import ec.gob.firmadigital.api.routes.TokensRoute;
 import ec.gob.firmadigital.api.routes.ValidarRoute;
@@ -111,7 +110,6 @@ public class BackendServer {
 
         app.post("/firmar",                    new FirmarRoute(verificaciones));
         app.post("/pdf/placement-info",       new PlacementInfoRoute());
-        app.post("/pdf/inspect-signatures",   new InspectSignaturesRoute());
         app.post("/verificar",                new VerificarRoute());
         app.post("/validar",                  new ValidarRoute());
 

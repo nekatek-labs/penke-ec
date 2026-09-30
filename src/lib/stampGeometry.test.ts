@@ -51,7 +51,7 @@ describe("computeCornerPos — A4 portrait", () => {
 describe("computeCornerPos — carta apaisada", () => {
   it("BR se adapta al ancho de la página", () => {
     const { x, y } = computeCornerPos([...CARTA_L], "BR", W, H);
-    expect(x).toBe(CARTA_L[2] - W - MARGIN);   // 792 - 110 - 18 = 664
+    expect(x).toBe(CARTA_L[2] - W - MARGIN);   // 792 - 170 - 18 = 604
     expect(y).toBe(CARTA_L[1] + MARGIN);        // 0 + 18 = 18
   });
 });
@@ -65,8 +65,8 @@ describe("computeCornerPos — CropBox con origen ≠ 0", () => {
 
   it("TR respeta el tope del CropBox", () => {
     const { x, y } = computeCornerPos([...CROPPED], "TR", W, H);
-    expect(x).toBe(CROPPED[2] - W - MARGIN);   // 615 - 110 - 18 = 487
-    expect(y).toBe(CROPPED[3] - H - MARGIN);   // 872 - 36 - 18 = 818
+    expect(x).toBe(CROPPED[2] - W - MARGIN);   // 615 - 170 - 18 = 427
+    expect(y).toBe(CROPPED[3] - H - MARGIN);   // 872 - 56 - 18 = 798
   });
 });
 
@@ -86,7 +86,7 @@ describe("clampToPage — A4 portrait", () => {
 
   it("clic fuera del borde derecho no deja el sello parcialmente fuera", () => {
     const r = clampToPage(600, 100, [...A4], W, H);
-    expect(r.x).toBe(A4[2] - W);   // 595 - 110 = 485
+    expect(r.x).toBe(A4[2] - W);   // 595 - 170 = 425
   });
 
   it("clic fuera del borde inferior se clampea al origen Y", () => {
@@ -96,7 +96,7 @@ describe("clampToPage — A4 portrait", () => {
 
   it("clic fuera del borde superior no deja el sello parcialmente fuera", () => {
     const r = clampToPage(100, 900, [...A4], W, H);
-    expect(r.y).toBe(A4[3] - H);   // 842 - 36 = 806
+    expect(r.y).toBe(A4[3] - H);   // 842 - 56 = 786
   });
 });
 
@@ -108,7 +108,7 @@ describe("clampToPage — CropBox con origen ≠ 0", () => {
 
   it("no permite sello por encima del tope del CropBox", () => {
     const r = clampToPage(100, 900, [...CROPPED], W, H);
-    expect(r.y).toBe(CROPPED[3] - H);  // 872 - 36 = 836
+    expect(r.y).toBe(CROPPED[3] - H);  // 872 - 56 = 816
   });
 });
 
@@ -149,17 +149,3 @@ describe("isInsidePage", () => {
 });
 
 // ── Conversión de anclaje (la hace el backend, pero documentamos el invariante) ──
-
-describe("invariante de anclaje UPPER_LEFT de FirmaEC", () => {
-  it("firmaEcY = stampBottom + stampH (lower-left → upper-left)", () => {
-    const stampBottom = 589;
-    const firmaEcY = stampBottom + H;  // lo que hace FirmarRoute.java
-    expect(firmaEcY).toBe(625);        // valor real medido en PDF firmado
-  });
-
-  it("stampBottom = firmaEcY - stampH (upper-left → lower-left)", () => {
-    const firmaEcY = 625;
-    const bottom = firmaEcY - H;
-    expect(bottom).toBe(589);
-  });
-});

@@ -34,7 +34,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Build Java backend (instala firmador y compila)
+      - name: Build Java backend (compila y ejecuta pruebas)
         run: npm run build:backend
       - name: Verificar JAR generado
         run: |
