@@ -45,6 +45,7 @@ import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -152,7 +153,9 @@ public class FirmarRoute implements Handler {
         CertProfile perfil = CertProfile.from(cert);
         ZonedDateTime ahora = ZonedDateTime.now();
         PenkeSigner.StampPainter painter = (estampado != null && !estampado.isBlank())
-            ? new PenkeStampPainter(perfil, ahora.format(FECHA_SELLO), null)
+            ? new PenkeStampPainter(perfil, ahora.format(FECHA_SELLO),
+                PenkeStampPainter.qrTexto(perfil, ahora.truncatedTo(ChronoUnit.SECONDS)
+                    .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)))
             : null;
 
         PenkeSigner.Request request = new PenkeSigner.Request(

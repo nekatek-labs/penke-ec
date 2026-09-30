@@ -29,7 +29,7 @@ class PenkeStampPainterTest {
 
     static final float W = SigningEngine.PENKE.widthPt;
     static final float H = SigningEngine.PENKE.heightPt;
-    static final float TEXT_W = W - PenkeStampPainter.ACCENT - 2 * PenkeStampPainter.PAD;
+    static final float TEXT_W = W - PenkeStampPainter.BORDER - 2 * PenkeStampPainter.PAD;
     static final float TEXT_W_QR = TEXT_W - (H - 2 * PenkeStampPainter.PAD) - PenkeStampPainter.PAD;
     static final float AVAILABLE = H - 2 * PenkeStampPainter.PAD;
 
@@ -129,19 +129,50 @@ class PenkeStampPainterTest {
             .anyMatch(s -> s.contains("Penké")));
     }
 
-    @Test
-    void qr_dibujado_se_puede_leer() throws Exception {
-        String url = "https://penke.nekateklabs.com/v/Q2hhcmxpZUNhcmRlbmFz";
+    /** Dibuja el sello en una página del tamaño exacto y lee el QR a la resolución dada. */
+    private static String leerQr(String payload, int dpi) throws Exception {
         try (PDDocument doc = new PDDocument()) {
             PDPage page = new PDPage(new PDRectangle(W, H));
             doc.addPage(page);
             try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
-                new PenkeStampPainter(EMPRESA, "30/09/2026", url).paint(doc, cs, W, H);
+                new PenkeStampPainter(EMPRESA, "30/09/2026", payload).paint(doc, cs, W, H);
             }
-            BufferedImage img = new PDFRenderer(doc).renderImageWithDPI(0, 300);
+            BufferedImage img = new PDFRenderer(doc).renderImageWithDPI(0, dpi);
             var bitmap = new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(img)));
-            assertEquals(url, new QRCodeReader().decode(bitmap).getText());
+            return new QRCodeReader().decode(bitmap).getText();
         }
+    }
+
+    @Test
+    void qr_con_url_se_puede_leer() throws Exception {
+        String url = "https://penke.nekateklabs.com/v/Q2hhcmxpZUNhcmRlbmFz";
+        assertEquals(url, leerQr(url, 300));
+    }
+
+    @Test
+    void qr_con_texto_de_empresa_se_puede_leer_a_resolucion_de_impresion() throws Exception {
+        String texto = PenkeStampPainter.qrTexto(EMPRESA, "2026-09-30T13:06:00-05:00");
+        assertEquals(texto, leerQr(texto, 300));
+    }
+
+    @Test
+    void texto_del_qr_de_empresa_incluye_datos_y_como_validar() {
+        String texto = PenkeStampPainter.qrTexto(EMPRESA, "2026-09-30T13:06:00-05:00");
+        assertEquals("""
+            FIRMADO POR: CHARLIE ALEXANDER CARDENAS TOLEDO
+            GERENTE GENERAL - NEKATEKLABS S.A.S.
+            RUC: 1999320380001
+            FECHA: 2026-09-30T13:06:00-05:00
+            VALIDAR EN: firmadigital.gob.ec""", texto);
+    }
+
+    @Test
+    void texto_del_qr_de_persona_usa_cedula_enmascarada() {
+        CertProfile persona = new CertProfile(CertProfile.Tipo.PERSONA_NATURAL,
+            "Ana López", "1712345678", "", "", "");
+        String texto = PenkeStampPainter.qrTexto(persona, "2026-09-30T13:06:00-05:00");
+        assertTrue(texto.contains("C.I.: ******5678"), texto);
+        assertFalse(texto.contains("1712345678"), "El QR no debe exponer la cédula completa");
     }
 
     // ── Motores ──────────────────────────────────────────────────────────────
