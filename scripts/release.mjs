@@ -80,7 +80,7 @@ writeFileSync(libPath, lib);
 console.log("  ✓ src-tauri/src/lib.rs (BACKEND_VERSION + BACKEND_BUILD_ID)");
 
 // ── 5. BuildInfo.java — VERSION + BUILD_ID ──────────────────────────────────
-const buildInfoPath = "firmaec-backend/src/main/java/ec/gob/firmadigital/api/BuildInfo.java";
+const buildInfoPath = "firmaec-backend/src/main/java/com/nekateklabs/penke/api/BuildInfo.java";
 let buildInfo = readFileSync(buildInfoPath, "utf8");
 buildInfo = replaceOrFail(buildInfo,
   /VERSION\s*=\s*"[\d.]+"/,

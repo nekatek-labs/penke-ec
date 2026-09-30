@@ -4,17 +4,17 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>ec.gob.firmadigital</groupId>
+    <groupId>com.nekateklabs</groupId>
     <artifactId>firmaec-backend</artifactId>
     <version>1.0.12</version>
     <packaging>jar</packaging>
-    <name>FirmaEC Backend API</name>
+    <name>Penké Backend</name>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <mainClass>ec.gob.firmadigital.api.BackendServer</mainClass>
+        <mainClass>com.nekateklabs.penke.api.BackendServer</mainClass>
     </properties>
 
     <dependencies>
