@@ -110,6 +110,28 @@ fn leer_archivo_base64(ruta: String) -> Result<String, String> {
     Ok(base64_encode(&bytes))
 }
 
+/// Abre un PDF con la aplicación predeterminada del sistema. Solo acepta archivos
+/// .pdf existentes, para que la interfaz no pueda lanzar ejecutables ni otros tipos.
+#[tauri::command]
+fn abrir_pdf(app: tauri::AppHandle, ruta: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let path = std::path::Path::new(&ruta);
+    let es_pdf = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("pdf"))
+        .unwrap_or(false);
+    if !es_pdf {
+        return Err("Solo se pueden abrir archivos PDF".to_string());
+    }
+    if !path.is_file() {
+        return Err(format!("not found: {}", ruta));
+    }
+    app.opener()
+        .open_path(ruta, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 fn base64_encode(data: &[u8]) -> String {
     use std::fmt::Write;
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -307,6 +329,7 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             leer_archivo_base64,
+            abrir_pdf,
             carpeta_penke_defecto,
             verificar_archivo,
             get_vault_key,

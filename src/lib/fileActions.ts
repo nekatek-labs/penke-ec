@@ -1,4 +1,5 @@
-import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 
 export type FileErrorType =
   | "FILE_NOT_FOUND"
@@ -31,7 +32,8 @@ function classifyError(err: unknown): FileErrorType {
 
 export async function openWithDefaultApp(ruta: string): Promise<FileActionResult> {
   try {
-    await openPath(ruta);
+    // Comando propio: solo abre PDFs existentes (el permiso genérico de opener no tiene alcance)
+    await invoke("abrir_pdf", { ruta });
     return { ok: true };
   } catch (err) {
     const errorType = classifyError(err);
