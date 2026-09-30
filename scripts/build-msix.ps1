@@ -35,7 +35,7 @@ if (-not (Test-Path -LiteralPath $resources)) { throw "No se encontraron los rec
 if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
 New-Item -ItemType Directory -Path $staging, (Join-Path $staging "Assets") -Force | Out-Null
 Copy-Item -LiteralPath $exe -Destination (Join-Path $staging "penke-ec.exe")
-Copy-Item -LiteralPath (Join-Path $resources "firmaec-backend.jar") -Destination $staging
+Copy-Item -LiteralPath (Join-Path $resources "penke-backend.jar") -Destination $staging
 Copy-Item -LiteralPath (Join-Path $resources "runtime") -Destination $staging -Recurse
 
 foreach ($asset in @("StoreLogo.png", "Square150x150Logo.png", "Square44x44Logo.png")) {

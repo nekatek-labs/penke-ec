@@ -64,17 +64,18 @@ export function StepDocument({
         <h2 ref={headingRef} tabIndex={-1} className="sr-only">Paso 1: Seleccionar documento</h2>
 
         {/* Perfil activo */}
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-bold text-slate-800">{profile.nombre}</p>
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center justify-between gap-4 flex-wrap">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-800 [overflow-wrap:anywhere]">{profile.nombre}</p>
             {profile.certTitular && (
-              <p className="text-xs text-slate-400 mt-0.5">
-                {profile.certTitular}{profile.certCedula ? ` · CI ${profile.certCedula}` : ""}
+              <p className="text-xs text-slate-600 mt-0.5">
+                {profile.certTitular}
+                {profile.certCedula && <span className="whitespace-nowrap"> · CI {profile.certCedula}</span>}
               </p>
             )}
           </div>
           {/* Toggle modo */}
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5 flex-shrink-0">
             <button
               onClick={() => setBatchMode(false)}
               className={[
@@ -109,10 +110,8 @@ export function StepDocument({
             {doc ? (
               <div className="flex gap-4 items-start">
                 <PdfThumbnail ruta={doc} />
-                <div className="flex-1 space-y-2">
-                  <p className="text-sm font-medium text-slate-700 truncate">
-                    {doc.split(/[\\/]/).pop()}
-                  </p>
+                {/* min-w-0: sin esto un nombre largo ensancha la columna y se sale de la tarjeta */}
+                <div className="flex-1 min-w-0">
                   <DropZone
                     label="Cambiar documento"
                     accept={["pdf"]}

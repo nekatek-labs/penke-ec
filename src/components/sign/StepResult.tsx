@@ -182,7 +182,7 @@ export function StepResult({ result, onSignAnother, onBack }: Props) {
             <p className="text-sm font-semibold text-slate-700 group-hover:text-green-700 transition-colors">
               Ver el documento firmado
             </p>
-            <p className="text-xs text-slate-400 truncate mt-0.5 font-mono">
+            <p className="text-xs text-slate-500 line-clamp-2 break-all mt-0.5 font-mono" title={response.rutaFirmado}>
               {response.rutaFirmado.split(/[\\/]/).pop()}
             </p>
             <p className="text-xs text-green-600 mt-1">Haz clic para abrirlo aquí mismo</p>

@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.nekateklabs</groupId>
-    <artifactId>firmaec-backend</artifactId>
+    <artifactId>penke-backend</artifactId>
     <version>1.0.12</version>
     <packaging>jar</packaging>
     <name>Penké Backend</name>
@@ -98,7 +98,7 @@
                     <descriptorRefs>
                         <descriptorRef>jar-with-dependencies</descriptorRef>
                     </descriptorRefs>
-                    <finalName>firmaec-backend</finalName>
+                    <finalName>penke-backend</finalName>
                     <appendAssemblyId>false</appendAssemblyId>
                 </configuration>
                 <executions>

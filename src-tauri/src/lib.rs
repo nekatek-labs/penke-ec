@@ -194,7 +194,7 @@ fn resolve_jar(app: &tauri::App) -> Result<std::path::PathBuf, String> {
         let candidate = exe
             .parent()
             .unwrap_or(std::path::Path::new("."))
-            .join("firmaec-backend.jar");
+            .join("penke-backend.jar");
         if candidate.exists() {
             return Ok(candidate);
         }
@@ -202,13 +202,13 @@ fn resolve_jar(app: &tauri::App) -> Result<std::path::PathBuf, String> {
 
     // 3. resource_dir de Tauri (fallback dev y algunas configuraciones de prod)
     if let Ok(res_dir) = app.path().resource_dir() {
-        let candidate = res_dir.join("firmaec-backend.jar");
+        let candidate = res_dir.join("penke-backend.jar");
         if candidate.exists() {
             return Ok(candidate);
         }
     }
 
-    Err("firmaec-backend.jar no encontrado. Reinstala la aplicación o ejecuta npm run build:backend.".to_string())
+    Err("penke-backend.jar no encontrado. Reinstala la aplicación o ejecuta npm run build:backend.".to_string())
 }
 
 #[derive(Debug)]

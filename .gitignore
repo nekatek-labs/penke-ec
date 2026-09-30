@@ -19,7 +19,7 @@ src-tauri/resources/runtime/
 firmaec-backend/target/
 
 # JAR compilado (se regenera con mvn package)
-firmaec-backend.jar
+penke-backend.jar
 
 # Índice RTFM (generado localmente)
 .rtfm/

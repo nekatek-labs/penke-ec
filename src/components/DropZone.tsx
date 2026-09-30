@@ -111,8 +111,13 @@ export function DropZone({ label, accept, value, onChange }: Props) {
         <div className="flex items-center gap-3">
           <FileCheck2 size={22} className="text-blue-700 flex-shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-slate-800 truncate">{value.split(/[\\/]/).pop()}</p>
-            <p className="text-xs text-slate-600 truncate" title={value}>{value}</p>
+            {/* Nombres largos: hasta dos líneas, cortando en cualquier punto (no tienen espacios) */}
+            <p className="text-sm font-medium text-slate-800 line-clamp-2 break-all" title={value}>
+              {value.split(/[\\/]/).pop()}
+            </p>
+            <p className="text-xs text-slate-600 truncate mt-0.5" title={value}>
+              En {value.split(/[\\/]/).slice(-2, -1)[0] || value}
+            </p>
           </div>
           <span className="text-xs font-medium text-blue-700 flex-shrink-0">Cambiar</span>
         </div>

@@ -38,8 +38,8 @@ jobs:
         run: npm run build:backend
       - name: Verificar JAR generado
         run: |
-          test -f src-tauri/resources/firmaec-backend.jar
-          ls -lh src-tauri/resources/firmaec-backend.jar
+          test -f src-tauri/resources/penke-backend.jar
+          ls -lh src-tauri/resources/penke-backend.jar
 
   rust:
     runs-on: ubuntu-latest

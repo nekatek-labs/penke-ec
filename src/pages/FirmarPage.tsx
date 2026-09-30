@@ -48,7 +48,7 @@ function ProfileCard({ profile, onSelect, onDelete, onEdit }: {
               : <KeyRound  size={18} className="text-blue-700" aria-hidden />}
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-base font-bold text-slate-800 leading-tight">{profile.nombre}</h2>
+            <h2 className="text-base font-bold text-slate-800 leading-tight [overflow-wrap:anywhere]">{profile.nombre}</h2>
             <p className="text-xs text-slate-600 truncate mt-0.5" title={certName}>{certName}</p>
           </div>
           <div className="flex items-center gap-1 -mr-2 -mt-1">

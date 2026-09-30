@@ -99,7 +99,7 @@ console.log("  ✓ BuildInfo.java (VERSION + BUILD_ID)");
 const pomPath = "firmaec-backend/pom.xml";
 let pom = readFileSync(pomPath, "utf8");
 pom = replaceOrFail(pom,
-  /(<artifactId>firmaec-backend<\/artifactId>\s*<version>)[\d.]+(<\/version>)/,
+  /(<artifactId>penke-backend<\/artifactId>\s*<version>)[\d.]+(<\/version>)/,
   `$1${nextVersion}$2`,
   "firmaec-backend/pom.xml version"
 );
