@@ -5,6 +5,7 @@ import com.itextpdf.kernel.geom.Rectangle;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfPage;
 import com.itextpdf.kernel.pdf.PdfReader;
+import ec.gob.firmadigital.api.SigningEngine;
 import ec.gob.firmadigital.api.StampGeometry;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
@@ -19,7 +20,7 @@ import java.util.Map;
  * Devuelve las dimensiones reales de la página y la geometría del sello para
  * que el frontend pueda posicionar el overlay exactamente donde irá la firma.
  *
- * Request: { rutaDocumento, pagina?, estampado? }
+ * Request: { rutaDocumento, pagina?, estampado?, motor? }
  * Response: { page, stamp, defaultPosition }
  */
 public class PlacementInfoRoute implements Handler {
@@ -46,9 +47,15 @@ public class PlacementInfoRoute implements Handler {
         String rutaDocumento = str(body, "rutaDocumento", null);
         int    pagina        = num(body, "pagina", 1);
         String estampado     = str(body, "estampado", null);
+        String motorId       = str(body, "motor", null);
+        SigningEngine motor  = SigningEngine.fromId(motorId);
 
         if (rutaDocumento == null) {
             ctx.status(400).json(Map.of("code", "MISSING_FIELD", "error", "Falta campo obligatorio: rutaDocumento"));
+            return;
+        }
+        if (motor == null) {
+            ctx.status(400).json(Map.of("code", "INVALID_ENGINE", "error", "Motor de firma desconocido: " + motorId));
             return;
         }
 
@@ -86,7 +93,7 @@ public class PlacementInfoRoute implements Handler {
         }
 
         // Posición por defecto: esquina inferior derecha con margen (lower-left).
-        int defaultLeft   = Math.round(boxRight - StampGeometry.WIDTH_PT - StampGeometry.MARGIN_PT);
+        int defaultLeft   = Math.round(boxRight - motor.widthPt - StampGeometry.MARGIN_PT);
         int defaultBottom = Math.round(boxBottom + StampGeometry.MARGIN_PT);
 
         Map<String, Object> pageInfo = new HashMap<>();
@@ -98,8 +105,9 @@ public class PlacementInfoRoute implements Handler {
         pageInfo.put("numPages", numPages);
 
         Map<String, Object> stampInfo = new HashMap<>();
-        stampInfo.put("widthPt",  StampGeometry.WIDTH_PT);
-        stampInfo.put("heightPt", StampGeometry.HEIGHT_PT);
+        stampInfo.put("widthPt",  motor.widthPt);
+        stampInfo.put("heightPt", motor.heightPt);
+        stampInfo.put("engine",   motor.id);
         // Anclaje LOWER_LEFT confirmado inspeccionando /Rect vs puntoX,puntoY de una firma real
         // anchor=LOWER_LEFT: el contrato con el frontend es lower-left.
         // La conversión a UPPER_LEFT para FirmaEC ocurre en FirmarRoute.

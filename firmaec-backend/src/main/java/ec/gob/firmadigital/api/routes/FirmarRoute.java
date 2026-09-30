@@ -3,6 +3,7 @@ package ec.gob.firmadigital.api.routes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import ec.gob.firmadigital.api.BuildInfo;
 import ec.gob.firmadigital.api.OutputPathResolver;
+import ec.gob.firmadigital.api.SigningEngine;
 import ec.gob.firmadigital.api.StampGeometry;
 import ec.gob.firmadigital.cliente.FirmaDigital;
 import ec.gob.firmadigital.libreria.certificate.CertEcUtils;
@@ -10,9 +11,10 @@ import ec.gob.firmadigital.libreria.certificate.CertUtils;
 import ec.gob.firmadigital.libreria.certificate.to.DatosUsuario;
 import ec.gob.firmadigital.libreria.keystore.FileKeyStoreProvider;
 import ec.gob.firmadigital.libreria.utils.X509CertificateUtils;
-import ec.gob.firmadigital.service.BasicStampPainter;
+import ec.gob.firmadigital.service.CertProfile;
 import ec.gob.firmadigital.service.CmsSignatureSigner;
 import ec.gob.firmadigital.service.PenkeSigner;
+import ec.gob.firmadigital.service.PenkeStampPainter;
 import ec.gob.firmadigital.utils.PropertiesUtils;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
@@ -48,8 +50,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import javax.naming.ldap.LdapName;
-import javax.naming.ldap.Rdn;
 
 public class FirmarRoute implements Handler {
 
@@ -106,15 +106,6 @@ public class FirmarRoute implements Handler {
         return temporal;
     }
 
-    static final String MOTOR_FIRMAEC = "firmaec";
-    static final String MOTOR_PENKE   = "penke";
-
-    /** PENKE_MOTOR_FIRMA permite probar el motor Penke sin cambiar el frontend. */
-    private static String motorPorDefecto() {
-        String env = System.getenv("PENKE_MOTOR_FIRMA");
-        return env != null && !env.isBlank() ? env.trim() : MOTOR_FIRMAEC;
-    }
-
     private static byte[] firmarConFirmaEc(
         KeyStore ks, String alias, char[] password, Path documento, String estampado,
         int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion
@@ -149,7 +140,7 @@ public class FirmarRoute implements Handler {
         }
     }
 
-    /** Motor propio (PDFBox): la leyenda "Firmado mediante Penke" va dentro del sello. */
+    /** Motor propio (PDFBox): la procedencia Penké va dentro del sello. */
     private static byte[] firmarConPenke(
         KeyStore ks, String alias, char[] password, X509Certificate cert, Path documento, String estampado,
         int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion
@@ -158,37 +149,21 @@ public class FirmarRoute implements Handler {
         Certificate[] chain = ks.getCertificateChain(alias);
         if (chain == null || chain.length == 0) chain = new Certificate[]{ cert };
 
-        String firmante = nombreFirmante(cert);
+        CertProfile perfil = CertProfile.from(cert);
         ZonedDateTime ahora = ZonedDateTime.now();
         PenkeSigner.StampPainter painter = (estampado != null && !estampado.isBlank())
-            ? new BasicStampPainter(firmante, ahora.format(FECHA_SELLO))
+            ? new PenkeStampPainter(perfil, ahora.format(FECHA_SELLO), null)
             : null;
 
         PenkeSigner.Request request = new PenkeSigner.Request(
-            firmante, razonFirma, localizacion, GregorianCalendar.from(ahora),
-            pagina, stampLeft, stampBottom, StampGeometry.WIDTH_PT, StampGeometry.HEIGHT_PT,
+            perfil.nombre(), razonFirma, localizacion, GregorianCalendar.from(ahora),
+            pagina, stampLeft, stampBottom, SigningEngine.PENKE.widthPt, SigningEngine.PENKE.heightPt,
             painter
         );
         return new PenkeSigner(new CmsSignatureSigner(key, chain)).sign(documento, request);
     }
 
-    private static final DateTimeFormatter FECHA_SELLO = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss xxx");
-
-    private static String nombreFirmante(X509Certificate cert) {
-        try {
-            DatosUsuario datos = CertEcUtils.getDatosUsuarios(cert);
-            if (datos != null && datos.getNombre() != null) {
-                String apellido = datos.getApellido() != null ? datos.getApellido() : "";
-                return (datos.getNombre() + " " + apellido).trim();
-            }
-        } catch (Exception ignored) {}
-        try {
-            for (Rdn rdn : new LdapName(cert.getSubjectX500Principal().getName()).getRdns()) {
-                if ("CN".equalsIgnoreCase(rdn.getType())) return rdn.getValue().toString();
-            }
-        } catch (Exception ignored) {}
-        return cert.getSubjectX500Principal().getName();
-    }
+    private static final DateTimeFormatter FECHA_SELLO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss 'UTC'xxx");
 
     @Override
     @SuppressWarnings("unchecked")
@@ -204,7 +179,8 @@ public class FirmarRoute implements Handler {
         String razonFirma     = str(body, "razonFirma", "");
         String localizacion   = str(body, "localizacion", "");
         // Motor de firma: "firmaec" (librería oficial, por defecto) o "penke" (PDFBox, en pruebas)
-        String motor          = str(body, "motor", motorPorDefecto());
+        String motorId        = str(body, "motor", null);
+        SigningEngine motor   = SigningEngine.fromId(motorId);
         int    pagina      = num(body, "pagina", 1);
         // stampLeft/stampBottom: lower-left en coords PDF (fronted siempre envía lower-left)
         int    stampLeft   = num(body, "stampLeft",   0);
@@ -218,8 +194,8 @@ public class FirmarRoute implements Handler {
             ctx.status(400).json(Map.of("code", "MISSING_FIELD", "error", "Falta campo obligatorio: rutaDocumento"));
             return;
         }
-        if (!MOTOR_FIRMAEC.equals(motor) && !MOTOR_PENKE.equals(motor)) {
-            ctx.status(400).json(Map.of("code", "INVALID_ENGINE", "error", "Motor de firma desconocido: " + motor));
+        if (motor == null) {
+            ctx.status(400).json(Map.of("code", "INVALID_ENGINE", "error", "Motor de firma desconocido: " + motorId));
             return;
         }
 
@@ -302,14 +278,14 @@ public class FirmarRoute implements Handler {
                 float pageTop    = box.getTop();
 
                 boolean outOfBounds =
-                    stampLeft                               < pageLeft   ||
-                    stampLeft   + StampGeometry.WIDTH_PT   > pageRight  ||
-                    stampBottom                             < pageBottom ||
-                    stampBottom + StampGeometry.HEIGHT_PT  > pageTop;
+                    stampLeft                      < pageLeft   ||
+                    stampLeft   + motor.widthPt    > pageRight  ||
+                    stampBottom                    < pageBottom ||
+                    stampBottom + motor.heightPt   > pageTop;
 
                 if (outOfBounds) {
-                    int sugLeft   = (int) Math.max(pageLeft,  Math.min(pageRight  - StampGeometry.WIDTH_PT  - StampGeometry.MARGIN_PT, stampLeft));
-                    int sugBottom = (int) Math.max(pageBottom, Math.min(pageTop   - StampGeometry.HEIGHT_PT - StampGeometry.MARGIN_PT, stampBottom));
+                    int sugLeft   = (int) Math.max(pageLeft,  Math.min(pageRight  - motor.widthPt  - StampGeometry.MARGIN_PT, stampLeft));
+                    int sugBottom = (int) Math.max(pageBottom, Math.min(pageTop   - motor.heightPt - StampGeometry.MARGIN_PT, stampBottom));
                     ctx.status(400).json(Map.of(
                         "code",            "STAMP_OUT_OF_BOUNDS",
                         "error",           "La firma quedaría parcialmente fuera de la página.",
@@ -322,7 +298,7 @@ public class FirmarRoute implements Handler {
         }
 
         char[] password = (clave != null && !clave.isEmpty()) ? clave.toCharArray() : null;
-        byte[] firmado = MOTOR_PENKE.equals(motor)
+        byte[] firmado = motor == SigningEngine.PENKE
             ? firmarConPenke(ks, alias, password, cert, doc.toPath(), estampado,
                 pagina, stampLeft, stampBottom, razonFirma, localizacion)
             : firmarConFirmaEc(ks, alias, password, doc.toPath(), estampado,
@@ -397,7 +373,7 @@ public class FirmarRoute implements Handler {
         resp.put("firmante",       datos != null ? datos.getNombre() + " " + datos.getApellido() : alias);
         resp.put("cedula",         datos != null ? datos.getCedula() : "");
         resp.put("backendBuildId", BuildInfo.BUILD_ID);
-        resp.put("motor",          motor);
+        resp.put("motor",          motor.id);
 
         // Leer el /Rect real del campo de firma que acaba de crearse en el PDF
         if (estampado != null && !estampado.isBlank()) {
@@ -405,8 +381,8 @@ public class FirmarRoute implements Handler {
             pu.put("page",      pagina);
             pu.put("left",      stampLeft);   // lower-left solicitado (fallback si no se encuentra el campo)
             pu.put("bottom",    stampBottom);
-            pu.put("widthPt",   StampGeometry.WIDTH_PT);
-            pu.put("heightPt",  StampGeometry.HEIGHT_PT);
+            pu.put("widthPt",   motor.widthPt);
+            pu.put("heightPt",  motor.heightPt);
             try (PdfDocument signedPdf = new PdfDocument(new PdfReader(rutaSalida.toString()))) {
                 PdfAcroForm form = PdfAcroForm.getAcroForm(signedPdf, false);
                 if (form != null) {

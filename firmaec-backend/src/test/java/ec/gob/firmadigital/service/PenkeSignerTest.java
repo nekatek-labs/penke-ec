@@ -43,6 +43,9 @@ class PenkeSignerTest {
     static KeyPair keys;
     static X509Certificate cert;
 
+    static final CertProfile PERSONA = new CertProfile(CertProfile.Tipo.PERSONA_NATURAL,
+        "MARÍA JOSÉ PEÑA", "1712345678", "", "", "");
+
     @TempDir
     Path tmp;
 
@@ -86,7 +89,7 @@ class PenkeSignerTest {
     private static PenkeSigner.Request visible(int page, float left, float bottom) {
         return new PenkeSigner.Request("MARÍA JOSÉ PEÑA", "Aprobación", "Loja", Calendar.getInstance(),
             page, left, bottom, 110, 36,
-            new BasicStampPainter("MARÍA JOSÉ PEÑA", "2026-09-30 10:32:00 -05:00"));
+            new PenkeStampPainter(PERSONA, "30/09/2026 10:32:00 UTC-05:00", null));
     }
 
     /** Verifica criptográficamente cada firma del PDF y devuelve cuántas hay. */
@@ -181,7 +184,7 @@ class PenkeSignerTest {
     @Test
     void nombre_largo_se_reparte_en_dos_lineas_y_se_recorta() throws Exception {
         PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-        List<String> lines = BasicStampPainter.wrap(
+        List<String> lines = PenkeStampPainter.wrap(
             "MARÍA JOSÉ DE LOS ÁNGELES PEÑA VILLAVICENCIO CASTILLO DE LA TORRE ESPINOZA",
             bold, 7f, 105f, 2);
         assertEquals(2, lines.size());
@@ -192,6 +195,6 @@ class PenkeSignerTest {
     @Test
     void caracteres_fuera_de_winansi_no_rompen_el_sello() {
         PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-        assertEquals("PEÑA ?", BasicStampPainter.safe(font, "PEÑA 漢"));
+        assertEquals("PEÑA ?", PenkeStampPainter.safe(font, "PEÑA 漢"));
     }
 }
