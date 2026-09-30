@@ -86,6 +86,11 @@ jobs:
           npm run tauri build -- --bundles nsis
           npm run build:msix
 
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: node scripts/release-notes.mjs "${{ github.ref_name }}" --github
+
       - name: Build & release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -94,10 +99,8 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Penké EC ${{ github.ref_name }}"
-          releaseBody: |
-            Consulta el [historial de cambios](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) para ver las novedades de esta versión.
-
-            Descarga el instalador de tu sistema más abajo y ábrelo. No necesitas instalar nada más.
+          # Repositorio privado: las notas van completas, tomadas del CHANGELOG
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
 
@@ -155,6 +158,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: test -n "$TAURI_SIGNING_PRIVATE_KEY"
 
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: node scripts/release-notes.mjs "${{ github.ref_name }}" --github
+
       - name: Build & release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -164,10 +172,8 @@ jobs:
           args: --target universal-apple-darwin
           tagName: ${{ github.ref_name }}
           releaseName: "Penké EC ${{ github.ref_name }}"
-          releaseBody: |
-            Consulta el [historial de cambios](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) para ver las novedades de esta versión.
-
-            Descarga el instalador de tu sistema más abajo y ábrelo. No necesitas instalar nada más.
+          # Repositorio privado: las notas van completas, tomadas del CHANGELOG
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
 
@@ -221,6 +227,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: test -n "$TAURI_SIGNING_PRIVATE_KEY"
 
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: node scripts/release-notes.mjs "${{ github.ref_name }}" --github
+
       - name: Build & release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -232,9 +243,7 @@ jobs:
           args: --bundles deb,rpm
           tagName: ${{ github.ref_name }}
           releaseName: "Penké EC ${{ github.ref_name }}"
-          releaseBody: |
-            Consulta el [historial de cambios](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) para ver las novedades de esta versión.
-
-            Descarga el instalador de tu sistema más abajo y ábrelo. No necesitas instalar nada más.
+          # Repositorio privado: las notas van completas, tomadas del CHANGELOG
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
