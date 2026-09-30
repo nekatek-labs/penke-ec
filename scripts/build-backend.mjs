@@ -8,7 +8,7 @@ import { fileURLToPath } from "url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(__dirname, "..");
 
-const targetJar  = join(projectRoot, "firmaec-backend", "target", "penke-backend.jar");
+const targetJar  = join(projectRoot, "penke-backend", "target", "penke-backend.jar");
 const destJar     = join(projectRoot, "src-tauri", "resources", "penke-backend.jar");
 
 // En Windows mvn puede no estar en PATH — buscamos en ubicaciones conocidas
@@ -27,7 +27,7 @@ function resolveMvn() {
 const mvn = process.env.MAVEN_CMD ?? resolveMvn();
 
 console.log("Compilando backend Java...");
-execSync(`"${mvn}" -f firmaec-backend/pom.xml clean package -e`, {
+execSync(`"${mvn}" -f penke-backend/pom.xml clean package -e`, {
   cwd: projectRoot,
   stdio: "inherit",
   shell: true,

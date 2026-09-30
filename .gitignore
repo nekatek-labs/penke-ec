@@ -16,7 +16,11 @@ dist-ssr
 src-tauri/resources/runtime/
 
 # Java / Maven build artifacts
-firmaec-backend/target/
+penke-backend/target/
+
+# Instaladores de versiones compiladas localmente y cache de cargo check
+.artifacts/
+src-tauri/target-check/
 
 # JAR compilado (se regenera con mvn package)
 penke-backend.jar

@@ -80,7 +80,7 @@ writeFileSync(libPath, lib);
 console.log("  ✓ src-tauri/src/lib.rs (BACKEND_VERSION + BACKEND_BUILD_ID)");
 
 // ── 5. BuildInfo.java — VERSION + BUILD_ID ──────────────────────────────────
-const buildInfoPath = "firmaec-backend/src/main/java/com/nekateklabs/penke/api/BuildInfo.java";
+const buildInfoPath = "penke-backend/src/main/java/com/nekateklabs/penke/api/BuildInfo.java";
 let buildInfo = readFileSync(buildInfoPath, "utf8");
 buildInfo = replaceOrFail(buildInfo,
   /VERSION\s*=\s*"[\d.]+"/,
@@ -95,16 +95,16 @@ buildInfo = replaceOrFail(buildInfo,
 writeFileSync(buildInfoPath, buildInfo);
 console.log("  ✓ BuildInfo.java (VERSION + BUILD_ID)");
 
-// ── 6. firmaec-backend/pom.xml — versión Maven ──────────────────────────────
-const pomPath = "firmaec-backend/pom.xml";
+// ── 6. penke-backend/pom.xml — versión Maven ──────────────────────────────
+const pomPath = "penke-backend/pom.xml";
 let pom = readFileSync(pomPath, "utf8");
 pom = replaceOrFail(pom,
   /(<artifactId>penke-backend<\/artifactId>\s*<version>)[\d.]+(<\/version>)/,
   `$1${nextVersion}$2`,
-  "firmaec-backend/pom.xml version"
+  "penke-backend/pom.xml version"
 );
 writeFileSync(pomPath, pom);
-console.log("  ✓ firmaec-backend/pom.xml");
+console.log("  ✓ penke-backend/pom.xml");
 
 // ── 7. CHANGELOG.md ─────────────────────────────────────────────────────────
 const changelogPath = "CHANGELOG.md";

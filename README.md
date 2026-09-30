@@ -159,7 +159,7 @@ Este proyecto es software independiente y **no es un producto oficial** del Mini
 
 “FirmaEC” y los logos asociados son marcas de MINTEL Ecuador.
 
-Penké firma y valida con un motor propio basado en Apache PDFBox y Bouncy Castle. Las firmas son PAdES estándar y se validan en el validador oficial FirmaEC. Los certificados se validan contra las entidades de certificación acreditadas en Ecuador (`firmaec-backend/src/main/resources/ca`), con consulta de revocación por OCSP o CRL.
+Penké firma y valida con un motor propio basado en Apache PDFBox y Bouncy Castle. Las firmas son PAdES estándar y se validan en el validador oficial FirmaEC. Los certificados se validan contra las entidades de certificación acreditadas en Ecuador (`penke-backend/src/main/resources/ca`), con consulta de revocación por OCSP o CRL.
 
 La validez de cada firma depende del certificado utilizado, su vigencia, la integridad del documento y la normativa aplicable. El software se proporciona “tal cual”, sin garantía de ningún tipo; su uso es responsabilidad exclusiva del usuario.
 

@@ -36,7 +36,7 @@ penke-ec/
 ├── src-tauri/              # Backend Rust (Tauri)
 │   ├── src/                # Código Rust
 │   └── capabilities/       # Permisos de Tauri
-└── firmaec-backend/        # Backend Java (Javalin)
+└── penke-backend/          # Backend Java (Javalin)
     └── src/                # Código Java
 ```
 
