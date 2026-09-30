@@ -36,10 +36,12 @@ interface Props {
   initialCorner?: Corner;
   /** Tipo de estampado para mostrar en el overlay (QR, Simple, Avanzada…) */
   estampado?: string;
+  /** Motor de firma del perfil: define el tamaño del sello (firmaec 110×36, penke 170×56). */
+  motor?: "firmaec" | "penke";
 }
 
 export function PdfViewerModal({
-  ruta, onClose, onConfirmPosition, initialStamp, initialCorner, estampado,
+  ruta, onClose, onConfirmPosition, initialStamp, initialCorner, estampado, motor,
 }: Props) {
   const canvasRef     = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<pdfjsLib.RenderTask | null>(null);
@@ -74,13 +76,13 @@ export function PdfViewerModal({
   // ── Obtener geometría del sello desde el backend (solo en modo posicionamiento) ──
   useEffect(() => {
     if (!onConfirmPosition || !estampado) return;
-    api.placementInfo({ rutaDocumento: ruta, pagina: currentPage, estampado })
+    api.placementInfo({ rutaDocumento: ruta, pagina: currentPage, estampado, motor })
       .then((info) => {
         setStampW(info.stamp.widthPt);
         setStampH(info.stamp.heightPt);
       })
       .catch(() => { /* backend no disponible: se mantienen los defaults */ });
-  }, [ruta, onConfirmPosition, estampado, currentPage]);
+  }, [ruta, onConfirmPosition, estampado, motor, currentPage]);
 
   // ── Cargar PDF ───────────────────────────────────────────────────────────────
   useEffect(() => {

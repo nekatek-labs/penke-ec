@@ -65,6 +65,8 @@ export interface FirmarRequest {
   stampBottom?: number;
   /** Carpeta base donde se creará {carpetaBaseUsuario}/Penké Firmas/{nombre}_penke.pdf */
   carpetaBaseUsuario?: string;
+  /** "firmaec" (librería oficial) o "penke" (motor propio). Sin valor: el predeterminado del backend. */
+  motor?: "firmaec" | "penke";
   /** Solo motor Penke: QR con URL de verificación en lugar de texto. */
   qrVerificable?: boolean;
 }
@@ -106,6 +108,7 @@ export interface PlacementInfoRequest {
   rutaDocumento: string;
   pagina?: number;
   estampado?: string;
+  motor?: "firmaec" | "penke";
 }
 
 export interface PlacementInfoResponse {

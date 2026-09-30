@@ -104,6 +104,7 @@ export function StepReview({
       stampLeft:   stampPos?.left   ?? 0,
       stampBottom: stampPos?.bottom ?? 0,
       carpetaBaseUsuario: profile.carpetaBaseUsuario,
+      motor: profile.motor,
       qrVerificable: profile.qrVerificable ?? false,
     };
   }
