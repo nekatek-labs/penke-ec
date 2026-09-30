@@ -23,7 +23,7 @@ interface Props {
   batchMode: boolean;
   batchFiles: BatchFile[];
   setBatchFiles: React.Dispatch<React.SetStateAction<BatchFile[]>>;
-  stampPos: StampPos | null;
+  stamps: StampPos[];
   onBack: () => void;
   onDone: (result: SignResult) => void;
 }
@@ -40,7 +40,7 @@ function Req({ ok, label }: { ok: boolean; label: string }) {
 }
 
 export function StepReview({
-  profile, doc, batchMode, batchFiles, setBatchFiles, stampPos, onBack, onDone,
+  profile, doc, batchMode, batchFiles, setBatchFiles, stamps, onBack, onDone,
 }: Props) {
   const tipoFirma  = profile.tipoFirma ?? "archivo";
   const cert       = profile.cert ?? "";
@@ -100,10 +100,7 @@ export function StepReview({
       estampado: profile.estampado || undefined,
       razonFirma: profile.razon,
       localizacion: profile.lugar,
-      pagina:      stampPos?.pagina ?? 1,
-      stampLeft:   stampPos?.left   ?? 0,
-      stampBottom: stampPos?.bottom ?? 0,
-      stampScale:  stampPos?.scale  ?? 1,
+      sellos: stamps.map((s) => ({ pagina: s.pagina, stampLeft: s.left, stampBottom: s.bottom, stampScale: s.scale })),
       carpetaBaseUsuario: profile.carpetaBaseUsuario,
       qrVerificable: profile.qrVerificable ?? false,
     };
@@ -195,7 +192,8 @@ export function StepReview({
               <p className="text-xs text-slate-400 mb-0.5">Sello</p>
               <p className="font-medium text-slate-700">
                 {profile.qrVerificable ? "Sello Penké con QR verificable" : "Sello Penké"}
-                {stampPos && ` · página ${stampPos.pagina}`}
+                {stamps.length === 1 && ` · página ${stamps[0].pagina}`}
+                {stamps.length > 1 && ` · ${stamps.length} firmas (páginas ${stamps.map((s) => s.pagina).join(", ")})`}
               </p>
             </div>
           )}

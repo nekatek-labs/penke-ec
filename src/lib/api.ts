@@ -66,6 +66,8 @@ export interface FirmarRequest {
   stampBottom?: number;
   /** Escala proporcional del sello (0.55–2); 1 = 170 × 56 pt. */
   stampScale?: number;
+  /** Varias firmas visibles: el documento se firma una vez por sello. Si viene, reemplaza a pagina/stamp*. */
+  sellos?: { pagina: number; stampLeft: number; stampBottom: number; stampScale: number }[];
   /** Carpeta base donde se creará {carpetaBaseUsuario}/Penké Firmas/{nombre}_penke.pdf */
   carpetaBaseUsuario?: string;
   /** QR con URL de verificación en lugar de texto. */

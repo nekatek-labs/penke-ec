@@ -59,7 +59,12 @@ public class PenkeSigner {
     }
 
     public byte[] sign(Path document, Request request) throws IOException {
-        try (PDDocument doc = Loader.loadPDF(document.toFile());
+        return sign(java.nio.file.Files.readAllBytes(document), request);
+    }
+
+    /** Firma un PDF en memoria; permite encadenar varias firmas incrementales. */
+    public byte[] sign(byte[] pdf, Request request) throws IOException {
+        try (PDDocument doc = Loader.loadPDF(pdf);
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
             PDSignature signature = new PDSignature();

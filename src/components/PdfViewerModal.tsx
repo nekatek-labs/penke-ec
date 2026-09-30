@@ -2,13 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { motion, AnimatePresence } from "framer-motion";
 import * as pdfjsLib from "pdfjs-dist";
 import { invoke } from "@tauri-apps/api/core";
-import { X, ZoomIn, ZoomOut, Loader2, Check, Maximize, MoveHorizontal, Minus, Plus, AlertTriangle } from "lucide-react";
+import { X, ZoomIn, ZoomOut, Loader2, Check, Maximize, MoveHorizontal, Minus, Plus, AlertTriangle, CopyPlus } from "lucide-react";
 import { IconButton } from "./ui";
 import { StampPreview } from "./StampPreview";
 import { api } from "../lib/api";
 import {
   computeCornerPos, clampToPage,
   DEFAULT_STAMP_W_PT, DEFAULT_STAMP_H_PT, STAMP_MIN_SCALE, STAMP_MAX_SCALE, STAMP_QR_WARN_SCALE,
+  MAX_STAMPS,
   type Corner,
 } from "../lib/stampGeometry";
 
@@ -19,7 +20,10 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url
 ).toString();
 
-/** Sello en puntos PDF: esquina inferior izquierda y escala proporcional (1 = tamaño base). */
+/** Un sello elegido por el usuario: esquina inferior izquierda en puntos PDF y escala (1 = tamaño base). */
+export interface StampPlacement { pagina: number; left: number; bottom: number; scale: number; }
+
+/** Sello en edición, en puntos PDF. */
 interface StampPdfPos { pagina: number; x: number; y: number; scale: number; }
 
 /** Rectángulo en puntos PDF [x0, y0, x1, y1]. */
@@ -33,9 +37,9 @@ type HandleCorner = "tl" | "tr" | "bl" | "br";
 interface Props {
   ruta: string;
   onClose: () => void;
-  /** Esquina inferior izquierda en puntos PDF y escala del sello elegidas por el usuario. */
-  onConfirmPosition?: (pagina: number, left: number, bottom: number, scale: number) => void;
-  initialStamp?: { pagina: number; left: number; bottom: number; scale?: number } | null;
+  /** Firmas visibles elegidas por el usuario; cada una será una firma del documento. */
+  onConfirmPosition?: (stamps: StampPlacement[]) => void;
+  initialStamps?: StampPlacement[] | null;
   /** Esquina donde se propone el sello si aún no hay posición (por defecto, inferior derecha de la última página). */
   initialCorner?: Corner;
   /** Si hay sello, el overlay muestra su vista previa. */
@@ -62,8 +66,8 @@ function toScreenRect(vp: pdfjsLib.PageViewport, r: PdfRect) {
 
 /**
  * Una página del documento. Solo se dibuja cuando está cerca de la zona visible,
- * a la densidad real de la pantalla, y se pinta primero fuera de pantalla para
- * que el zoom no deje la página en blanco mientras se redibuja.
+ * con supermuestreo para que el texto se vea nítido, y se pinta primero fuera de
+ * pantalla para que el zoom no deje la página en blanco mientras se redibuja.
  */
 function PageCanvas({ page, viewport, root }: {
   page: pdfjsLib.PDFPageProxy; viewport: pdfjsLib.PageViewport; root: HTMLElement | null;
@@ -103,7 +107,7 @@ function PageCanvas({ page, viewport, root }: {
       canvasContext: tmp.getContext("2d")!,
       viewport,
       canvas: tmp,
-      transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+      transform: [dpr, 0, 0, dpr, 0, 0],
     });
     task.promise.then(() => {
       if (cancelled) return;
@@ -120,7 +124,7 @@ function PageCanvas({ page, viewport, root }: {
 }
 
 export function PdfViewerModal({
-  ruta, onClose, onConfirmPosition, initialStamp, initialCorner, estampado, titular,
+  ruta, onClose, onConfirmPosition, initialStamps, initialCorner, estampado, titular,
 }: Props) {
   const positioning = !!onConfirmPosition;
 
@@ -131,8 +135,8 @@ export function PdfViewerModal({
   const initialized = useRef(false);
   const zoomAnchor  = useRef<{ rx: number; ry: number; ox: number; oy: number } | null>(null);
   const interaction = useRef<
-    | { mode: "move"; page: number; startPdf: [number, number]; start: StampPdfPos }
-    | { mode: "resize"; anchorPdf: [number, number]; anchorScreen: [number, number]; startDist: number; sx: 1 | -1; sy: 1 | -1; start: StampPdfPos }
+    | { mode: "move"; idx: number; page: number; startPdf: [number, number]; start: StampPdfPos }
+    | { mode: "resize"; idx: number; anchorPdf: [number, number]; anchorScreen: [number, number]; startDist: number; sx: 1 | -1; sy: 1 | -1; start: StampPdfPos }
     | null
   >(null);
 
@@ -149,18 +153,25 @@ export function PdfViewerModal({
   const [baseH, setBaseH] = useState(DEFAULT_STAMP_H_PT);
   const [minScale, setMinScale] = useState(STAMP_MIN_SCALE);
   const [maxScale, setMaxScale] = useState(STAMP_MAX_SCALE);
-  const [stampPdf, setStampPdf] = useState<StampPdfPos | null>(
-    initialStamp
-      ? { pagina: initialStamp.pagina, x: initialStamp.left, y: initialStamp.bottom, scale: initialStamp.scale ?? 1 }
-      : null,
-  );
 
-  const stampW = baseW * (stampPdf?.scale ?? 1);
-  const stampH = baseH * (stampPdf?.scale ?? 1);
+  // Firmas visibles; la activa es la que responde al tamaño y a las flechas
+  const [stamps, setStamps] = useState<StampPdfPos[]>(
+    () => (initialStamps ?? []).map((s) => ({ pagina: s.pagina, x: s.left, y: s.bottom, scale: s.scale ?? 1 })),
+  );
+  const [active, setActive] = useState(0);
+  const stamp = stamps[active] ?? null;
+
   const totalPages = pages?.length ?? 0;
   const fileName = ruta.split(/[\\/]/).pop() ?? ruta;
 
   const setArea = useCallback((el: HTMLDivElement | null) => { areaRef.current = el; setAreaEl(el); }, []);
+
+  const rectOf = useCallback((s: StampPdfPos): PdfRect =>
+    [s.x, s.y, s.x + baseW * s.scale, s.y + baseH * s.scale], [baseW, baseH]);
+
+  function setStampAt(idx: number, next: StampPdfPos | ((s: StampPdfPos) => StampPdfPos)) {
+    setStamps((prev) => prev.map((s, i) => (i === idx ? (typeof next === "function" ? next(s) : next) : s)));
+  }
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -311,27 +322,29 @@ export function PdfViewerModal({
     setPageInput(String(p));
   }
 
+  /** Centra la vista en un sello. */
+  const scrollToStamp = useCallback((s: StampPdfPos) => {
+    requestAnimationFrame(() => {
+      const area = areaRef.current, el = pageRefs.current[s.pagina - 1], vp = viewports[s.pagina - 1];
+      if (!area || !el || !vp) return;
+      const r = toScreenRect(vp, rectOf(s));
+      area.scrollTop = el.offsetTop + r.top + r.height / 2 - area.clientHeight / 2;
+    });
+  }, [viewports, rectOf]);
+
   // ── Al abrir: proponer la firma (última página, abajo a la derecha) y llevar la vista ahí
   useEffect(() => {
     if (!pages || initialized.current || viewports.length === 0) return;
     initialized.current = true;
-    let target = stampPdf;
+    let target = stamps[0];
     if (positioning && !target) {
       const pagina = pages.length;
       target = { pagina, scale: 1, ...computeCornerPos(viewBoxes[pagina - 1], initialCorner ?? "BR", baseW, baseH) };
-      setStampPdf(target);
+      setStamps([target]);
+      setActive(0);
     }
-    if (target) {
-      const pagina = target.pagina;
-      requestAnimationFrame(() => {
-        const area = areaRef.current, el = pageRefs.current[pagina - 1];
-        if (!area || !el) return;
-        const vp = pages[pagina - 1].proxy.getViewport({ scale: zoom });
-        const r = toScreenRect(vp, [target!.x, target!.y, target!.x + baseW * target!.scale, target!.y + baseH * target!.scale]);
-        area.scrollTop = el.offsetTop + r.top + r.height / 2 - area.clientHeight / 2;
-      });
-    }
-  }, [pages, viewports, viewBoxes, positioning, stampPdf, initialCorner, baseW, baseH, zoom]);
+    if (target) scrollToStamp(target);
+  }, [pages, viewports, viewBoxes, positioning, stamps, initialCorner, baseW, baseH, scrollToStamp]);
 
   // ── Conversión pantalla → PDF para una página ────────────────────────────────
   const clientToPdf = useCallback((pagina: number, clientX: number, clientY: number): [number, number] | null => {
@@ -353,10 +366,16 @@ export function PdfViewerModal({
     return null;
   }
 
-  const stampRectPdf: PdfRect | null = stampPdf ? [stampPdf.x, stampPdf.y, stampPdf.x + stampW, stampPdf.y + stampH] : null;
-  const stampVp = stampPdf ? viewports[stampPdf.pagina - 1] : undefined;
-  const stampScreenRect = stampRectPdf && stampVp ? toScreenRect(stampVp, stampRectPdf) : null;
-  const solapa = !!stampRectPdf && !!stampPdf && !!pages?.[stampPdf.pagina - 1]?.sigs.some((r) => overlaps(r, stampRectPdf));
+  // Sellos que tapan una firma existente u otro sello de la misma página
+  const solapados = useMemo(() => {
+    const out = new Set<number>();
+    stamps.forEach((s, i) => {
+      const r = rectOf(s);
+      if (pages?.[s.pagina - 1]?.sigs.some((x) => overlaps(x, r))) out.add(i);
+      stamps.forEach((o, j) => { if (j !== i && o.pagina === s.pagina && overlaps(rectOf(o), r)) out.add(i); });
+    });
+    return out;
+  }, [stamps, pages, rectOf]);
 
   function capture(e: React.PointerEvent) {
     e.preventDefault();
@@ -364,50 +383,57 @@ export function PdfViewerModal({
     areaRef.current?.setPointerCapture(e.pointerId);
   }
 
-  // ── Presionar sobre una página: el sello salta ahí y se puede seguir arrastrando
+  // ── Presionar sobre una página: la firma activa salta ahí y se puede seguir arrastrando
   function placeAt(e: React.PointerEvent, pagina: number) {
     if (!positioning || e.button !== 0) return;
     const p = clientToPdf(pagina, e.clientX, e.clientY);
     const vb = viewBoxes[pagina - 1];
     if (!p || !vb) return;
     capture(e);
-    const scale = stampPdf?.scale ?? 1;
+    const idx = stamps.length ? active : 0;
+    const scale = stamp?.scale ?? 1;
     const w = baseW * scale, h = baseH * scale;
     const next = { pagina, scale, ...clampToPage(p[0] - w / 2, p[1] - h / 2, vb, w, h) };
-    setStampPdf(next);
-    interaction.current = { mode: "move", page: pagina, startPdf: p, start: next };
+    setStamps((prev) => (prev.length ? prev.map((s, i) => (i === idx ? next : s)) : [next]));
+    setActive(idx);
+    interaction.current = { mode: "move", idx, page: pagina, startPdf: p, start: next };
     setInteracting("move");
   }
 
-  function startMove(e: React.PointerEvent) {
-    if (!stampPdf || e.button !== 0) return;
-    const p = clientToPdf(stampPdf.pagina, e.clientX, e.clientY);
+  function startMove(e: React.PointerEvent, idx: number) {
+    const s = stamps[idx];
+    if (!s || e.button !== 0) return;
+    const p = clientToPdf(s.pagina, e.clientX, e.clientY);
     if (!p) return;
     capture(e);
-    interaction.current = { mode: "move", page: stampPdf.pagina, startPdf: p, start: stampPdf };
+    setActive(idx);
+    interaction.current = { mode: "move", idx, page: s.pagina, startPdf: p, start: s };
     setInteracting("move");
   }
 
-  function startResize(e: React.PointerEvent, corner: HandleCorner) {
-    if (!stampPdf || !stampScreenRect) return;
-    const pageEl = pageRefs.current[stampPdf.pagina - 1];
-    if (!pageEl) return;
+  function startResize(e: React.PointerEvent, idx: number, corner: HandleCorner) {
+    const s = stamps[idx];
+    const pageEl = s && pageRefs.current[s.pagina - 1];
+    const vp = s && viewports[s.pagina - 1];
+    if (!s || !pageEl || !vp) return;
     capture(e);
+    setActive(idx);
     const pr = pageEl.getBoundingClientRect();
-    const r = stampScreenRect;
+    const r = toScreenRect(vp, rectOf(s));
     // La esquina opuesta a la que se arrastra queda fija
     const ax = pr.left + (corner === "tl" || corner === "bl" ? r.left + r.width : r.left);
     const ay = pr.top + (corner === "tl" || corner === "tr" ? r.top + r.height : r.top);
-    const anchorPdf = clientToPdf(stampPdf.pagina, ax, ay)!;
-    const grab = clientToPdf(stampPdf.pagina, e.clientX, e.clientY)!;
+    const anchorPdf = clientToPdf(s.pagina, ax, ay)!;
+    const grab = clientToPdf(s.pagina, e.clientX, e.clientY)!;
     interaction.current = {
       mode: "resize",
+      idx,
       anchorPdf,
       anchorScreen: [ax, ay],
       startDist: Math.hypot(e.clientX - ax, e.clientY - ay) || 1,
       sx: grab[0] >= anchorPdf[0] ? 1 : -1,
       sy: grab[1] >= anchorPdf[1] ? 1 : -1,
-      start: stampPdf,
+      start: s,
     };
     setInteracting("resize");
   }
@@ -419,18 +445,18 @@ export function PdfViewerModal({
       const w = baseW * it.start.scale, h = baseH * it.start.scale;
       const over = pageAt(e.clientY);
       if (over && over !== it.page) {
-        // Pasar el sello a otra página: se centra bajo el puntero
+        // Pasar la firma a otra página: se centra bajo el puntero
         const p = clientToPdf(over, e.clientX, e.clientY);
         if (!p) return;
         const next = { pagina: over, scale: it.start.scale, ...clampToPage(p[0] - w / 2, p[1] - h / 2, viewBoxes[over - 1], w, h) };
-        interaction.current = { mode: "move", page: over, startPdf: p, start: next };
-        setStampPdf(next);
+        interaction.current = { mode: "move", idx: it.idx, page: over, startPdf: p, start: next };
+        setStampAt(it.idx, next);
         return;
       }
       const p = clientToPdf(it.page, e.clientX, e.clientY);
       if (!p) return;
       const pos = clampToPage(it.start.x + p[0] - it.startPdf[0], it.start.y + p[1] - it.startPdf[1], viewBoxes[it.page - 1], w, h);
-      setStampPdf({ ...it.start, ...pos });
+      setStampAt(it.idx, { ...it.start, ...pos });
     } else {
       const vb = viewBoxes[it.start.pagina - 1];
       const dist = Math.hypot(e.clientX - it.anchorScreen[0], e.clientY - it.anchorScreen[1]);
@@ -442,7 +468,7 @@ export function PdfViewerModal({
       const scale = Math.max(minScale, Math.min(maxScale, fit, it.start.scale * (dist / it.startDist)));
       const w = baseW * scale, h = baseH * scale;
       const pos = clampToPage(it.sx > 0 ? ax : ax - w, it.sy > 0 ? ay : ay - h, vb, w, h);
-      setStampPdf({ pagina: it.start.pagina, scale: Math.round(scale * 100) / 100, ...pos });
+      setStampAt(it.idx, { pagina: it.start.pagina, scale: Math.round(scale * 100) / 100, ...pos });
     }
   }
 
@@ -452,16 +478,40 @@ export function PdfViewerModal({
     setInteracting(null);
   }
 
-  /** Cambia el tamaño manteniendo el centro del sello y dentro de la página. */
+  /** Cambia el tamaño de la firma activa manteniendo su centro y dentro de la página. */
   function resizeBy(delta: number) {
-    setStampPdf((prev) => {
-      const vb = prev && viewBoxes[prev.pagina - 1];
-      if (!prev || !vb) return prev;
+    setStampAt(active, (prev) => {
+      const vb = viewBoxes[prev.pagina - 1];
+      if (!vb) return prev;
       const scale = Math.round(Math.max(minScale, Math.min(maxScale, prev.scale + delta)) * 100) / 100;
       const cx = prev.x + (baseW * prev.scale) / 2, cy = prev.y + (baseH * prev.scale) / 2;
       const w = baseW * scale, h = baseH * scale;
       return { pagina: prev.pagina, scale, ...clampToPage(cx - w / 2, cy - h / 2, vb, w, h) };
     });
+  }
+
+  /**
+   * Otra firma igual a la activa, en la misma posición de otra hoja: la hoja que se
+   * está viendo si aún no tiene firma, si no la siguiente libre.
+   */
+  function addStamp() {
+    if (!stamp || !totalPages || stamps.length >= MAX_STAMPS) return;
+    const libres = (p: number) => !stamps.some((s) => s.pagina === p);
+    const orden = [currentPage, ...Array.from({ length: totalPages }, (_, i) => ((stamp.pagina + i) % totalPages) + 1)];
+    const pagina = orden.find(libres);
+    const w = baseW * stamp.scale, h = baseH * stamp.scale;
+    const next = pagina
+      ? { pagina, scale: stamp.scale, ...clampToPage(stamp.x, stamp.y, viewBoxes[pagina - 1], w, h) }
+      // Todas las hojas tienen firma: se agrega en la misma hoja, desplazada
+      : { ...stamp, ...clampToPage(stamp.x - w - 12, stamp.y, viewBoxes[stamp.pagina - 1], w, h) };
+    setStamps((prev) => [...prev, next]);
+    setActive(stamps.length);
+    scrollToStamp(next);
+  }
+
+  function removeStamp(idx: number) {
+    setStamps((prev) => prev.filter((_, i) => i !== idx));
+    setActive((a) => Math.max(0, a > idx ? a - 1 : a === idx ? Math.min(a, stamps.length - 2) : a));
   }
 
   // ── Teclado ───────────────────────────────────────────────────────────────────
@@ -471,14 +521,14 @@ export function PdfViewerModal({
       if (e.key === "Escape") { onClose(); return; }
       if (e.key === "+" || e.key === "=") { zoomBy(1.2); return; }
       if (e.key === "-") { zoomBy(1 / 1.2); return; }
-      if (!positioning || !stampPdf) return;
+      if (!positioning || !stamp) return;
 
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
         const step = e.shiftKey ? 10 : 1;
-        setStampPdf((prev) => {
-          const vb = prev && viewBoxes[prev.pagina - 1];
-          if (!prev || !vb) return prev;
+        setStampAt(active, (prev) => {
+          const vb = viewBoxes[prev.pagina - 1];
+          if (!vb) return prev;
           const w = baseW * prev.scale, h = baseH * prev.scale;
           let { x, y } = prev;
           if (e.key === "ArrowLeft")  x = Math.max(vb[0],     x - step);
@@ -495,7 +545,7 @@ export function PdfViewerModal({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, positioning, stampPdf, viewBoxes, baseW, baseH, minScale, maxScale, zoom]);
+  }, [onClose, positioning, stamp, active, viewBoxes, baseW, baseH, minScale, maxScale, zoom]);
 
   // ── Trampa de foco ────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -518,14 +568,19 @@ export function PdfViewerModal({
   }, []);
 
   function handleConfirm() {
-    if (!stampPdf || !onConfirmPosition) return;
-    onConfirmPosition(stampPdf.pagina, Math.round(stampPdf.x), Math.round(stampPdf.y), stampPdf.scale);
+    if (!stamps.length || !onConfirmPosition) return;
+    onConfirmPosition(
+      [...stamps]
+        .sort((a, b) => a.pagina - b.pagina)
+        .map((s) => ({ pagina: s.pagina, left: Math.round(s.x), bottom: Math.round(s.y), scale: s.scale })),
+    );
     onClose();
   }
 
   const toolbarBtn = "text-white/80 hover:text-white hover:bg-white/10";
   const handles: HandleCorner[] = ["tl", "tr", "bl", "br"];
-  const qrPequeno = !!stampPdf && stampPdf.scale < STAMP_QR_WARN_SCALE;
+  const qrPequeno = !!stamp && stamp.scale < STAMP_QR_WARN_SCALE;
+  const haySolape = solapados.size > 0;
 
   return (
     <AnimatePresence>
@@ -599,25 +654,33 @@ export function PdfViewerModal({
               Haz clic donde va tu firma. Arrástrala para moverla y usa sus esquinas para cambiar el tamaño.
             </p>
             <div className="flex items-center gap-3 flex-shrink-0">
-              {stampPdf && (
+              {stamp && (
                 <div className="flex items-center gap-1" role="group" aria-label="Tamaño de la firma">
                   <IconButton aria-label="Reducir la firma" size="sm" onClick={() => resizeBy(-0.05)}
-                    disabled={stampPdf.scale <= minScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
+                    disabled={stamp.scale <= minScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
                     <Minus size={14} />
                   </IconButton>
                   <span className="text-xs text-white tabular-nums w-11 text-center" aria-live="polite"
-                    title={`${ptToCm(stampW)} × ${ptToCm(stampH)} cm`}>
-                    {Math.round(stampPdf.scale * 100)}%
+                    title={`${ptToCm(baseW * stamp.scale)} × ${ptToCm(baseH * stamp.scale)} cm`}>
+                    {Math.round(stamp.scale * 100)}%
                   </span>
                   <IconButton aria-label="Agrandar la firma" size="sm" onClick={() => resizeBy(0.05)}
-                    disabled={stampPdf.scale >= maxScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
+                    disabled={stamp.scale >= maxScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
                     <Plus size={14} />
                   </IconButton>
                 </div>
               )}
-              <button onClick={handleConfirm} disabled={!stampPdf}
+              {stamp && (
+                <button onClick={addStamp} disabled={stamps.length >= MAX_STAMPS}
+                  title="Pone la misma firma, en la misma posición, en otra hoja"
+                  className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-white bg-white/10 hover:bg-white/20 disabled:opacity-40">
+                  <CopyPlus size={15} aria-hidden /> Otra firma
+                </button>
+              )}
+              <button onClick={handleConfirm} disabled={!stamps.length}
                 className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-semibold">
-                <Check size={15} aria-hidden /> Listo, poner aquí
+                <Check size={15} aria-hidden />
+                {stamps.length > 1 ? `Listo, poner ${stamps.length} firmas` : "Listo, poner aquí"}
               </button>
             </div>
           </div>
@@ -625,11 +688,11 @@ export function PdfViewerModal({
 
         {/* ── Documento: todas las páginas, se recorren con la rueda ─────────── */}
         <div className="relative flex-1 min-h-0 flex">
-          {positioning && (solapa || qrPequeno) && (
+          {positioning && (haySolape || qrPequeno) && (
             <div role="status" className="absolute top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none px-3 py-2 rounded-lg bg-amber-950/95 border border-amber-400/40 shadow-lg space-y-1">
-              {solapa && (
+              {haySolape && (
                 <p className="flex items-center gap-2 text-xs text-amber-100">
-                  <AlertTriangle size={13} className="text-amber-300 flex-shrink-0" aria-hidden /> La firma tapa otra firma del documento. Muévela a un espacio libre.
+                  <AlertTriangle size={13} className="text-amber-300 flex-shrink-0" aria-hidden /> Una firma tapa a otra. Muévela a un espacio libre.
                 </p>
               )}
               {qrPequeno && (
@@ -686,39 +749,58 @@ export function PdfViewerModal({
                         );
                       })}
 
-                      {/* Tu firma: vista previa real, arrastrable y redimensionable */}
-                      {stampScreenRect && stampPdf?.pagina === pagina && (
-                        <div
-                          role={positioning ? "img" : undefined}
-                          aria-label={positioning ? `Tu firma al ${Math.round(stampPdf.scale * 100)}%. Arrástrala o usa las flechas para moverla; teclas [ y ] para cambiar su tamaño.` : undefined}
-                          className={[
-                            "absolute rounded-sm ring-2 ring-offset-1 shadow-lg touch-none",
-                            solapa ? "ring-amber-400" : "ring-blue-500",
-                            positioning ? (interacting === "move" ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none",
-                          ].join(" ")}
-                          style={{ left: stampScreenRect.left, top: stampScreenRect.top, width: stampScreenRect.width, height: stampScreenRect.height }}
-                          onPointerDown={positioning ? startMove : undefined}
-                        >
-                          {estampado
-                            ? <StampPreview width={stampScreenRect.width} height={stampScreenRect.height} titular={titular} />
-                            : <div className="w-full h-full bg-blue-500/20" />}
+                      {/* Tus firmas: vista previa real, arrastrables y redimensionables */}
+                      {stamps.map((s, idx) => {
+                        if (s.pagina !== pagina) return null;
+                        const r = toScreenRect(vp, rectOf(s));
+                        const esActiva = idx === active;
+                        return (
+                          <div
+                            key={idx}
+                            role={positioning ? "img" : undefined}
+                            aria-label={positioning ? `Tu firma ${stamps.length > 1 ? idx + 1 + " " : ""}al ${Math.round(s.scale * 100)}%. Arrástrala o usa las flechas para moverla; teclas [ y ] para cambiar su tamaño.` : undefined}
+                            className={[
+                              "absolute rounded-sm shadow-lg touch-none",
+                              esActiva ? "ring-2 ring-offset-1" : "ring-1",
+                              solapados.has(idx) ? "ring-amber-400" : esActiva ? "ring-blue-500" : "ring-blue-400/60",
+                              positioning ? (interacting === "move" && esActiva ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none",
+                            ].join(" ")}
+                            style={{ left: r.left, top: r.top, width: r.width, height: r.height }}
+                            onPointerDown={positioning ? (e) => startMove(e, idx) : undefined}
+                          >
+                            {estampado
+                              ? <StampPreview width={r.width} height={r.height} titular={titular} />
+                              : <div className="w-full h-full bg-blue-500/20" />}
 
-                          {positioning && handles.map((c) => (
-                            <span
-                              key={c}
-                              onPointerDown={(e) => startResize(e, c)}
-                              aria-hidden
-                              className={[
-                                "absolute w-4 h-4 rounded-full bg-white border-2 border-blue-600 shadow",
-                                c === "tl" ? "-left-2 -top-2 cursor-nwse-resize" : "",
-                                c === "tr" ? "-right-2 -top-2 cursor-nesw-resize" : "",
-                                c === "bl" ? "-left-2 -bottom-2 cursor-nesw-resize" : "",
-                                c === "br" ? "-right-2 -bottom-2 cursor-nwse-resize" : "",
-                              ].join(" ")}
-                            />
-                          ))}
-                        </div>
-                      )}
+                            {positioning && esActiva && handles.map((c) => (
+                              <span
+                                key={c}
+                                onPointerDown={(e) => startResize(e, idx, c)}
+                                aria-hidden
+                                className={[
+                                  "absolute w-4 h-4 rounded-full bg-white border-2 border-blue-600 shadow",
+                                  c === "tl" ? "-left-2 -top-2 cursor-nwse-resize" : "",
+                                  c === "tr" ? "-right-2 -top-2 cursor-nesw-resize" : "",
+                                  c === "bl" ? "-left-2 -bottom-2 cursor-nesw-resize" : "",
+                                  c === "br" ? "-right-2 -bottom-2 cursor-nwse-resize" : "",
+                                ].join(" ")}
+                              />
+                            ))}
+
+                            {positioning && stamps.length > 1 && (
+                              <button
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={() => removeStamp(idx)}
+                                aria-label={`Quitar la firma de la página ${s.pagina}`}
+                                title="Quitar esta firma"
+                                className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-slate-800 text-white flex items-center justify-center shadow hover:bg-red-600"
+                              >
+                                <X size={13} aria-hidden />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })}

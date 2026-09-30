@@ -8,13 +8,13 @@ import type { StampPos } from "./SignWizard";
 interface Props {
   profile: Preset;
   doc: string;
-  stampPos: StampPos | null;
-  setStampPos: (pos: StampPos | null) => void;
+  stamps: StampPos[];
+  setStamps: (stamps: StampPos[]) => void;
   onBack: () => void;
   onNext: () => void;
 }
 
-export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, onNext }: Props) {
+export function StepAppearance({ profile, doc, stamps, setStamps, onBack, onNext }: Props) {
   const [showViewer, setShowViewer] = useState(false);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -26,11 +26,11 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
         <PdfViewerModal
           ruta={doc}
           onClose={() => setShowViewer(false)}
-          onConfirmPosition={(pagina, left, bottom, scale) => {
-            setStampPos({ pagina, left, bottom, scale });
+          onConfirmPosition={(elegidas) => {
+            setStamps(elegidas);
             setShowViewer(false);
           }}
-          initialStamp={stampPos}
+          initialStamps={stamps}
           estampado={profile.estampado}
           titular={profile.certTitular || profile.nombre}
         />
@@ -46,17 +46,19 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
           ¿Dónde va la firma en el documento?
         </h2>
         <p className="text-sm text-slate-600 mt-1">
-          Abre el documento y haz clic donde quieres tu firma. Si el espacio es pequeño, puedes achicarla.
+          Abre el documento y haz clic donde quieres tu firma. Puedes achicarla si el espacio es pequeño y repetirla en otras hojas.
         </p>
       </div>
 
-      {stampPos ? (
+      {stamps.length > 0 ? (
         <div className="flex items-center justify-between gap-4 px-5 py-4 rounded-2xl border border-green-200 bg-green-50">
           <div className="flex items-center gap-3">
             <CheckCircle2 size={20} className="text-green-600 flex-shrink-0" aria-hidden />
             <p className="text-sm text-slate-700">
-              Firma en la <strong>página {stampPos.pagina}</strong>
-              {stampPos.scale !== 1 && <> · tamaño {Math.round(stampPos.scale * 100)}%</>}
+              {stamps.length === 1
+                ? <>Firma en la <strong>página {stamps[0].pagina}</strong></>
+                : <><strong>{stamps.length} firmas</strong> en las páginas {stamps.map((s) => s.pagina).join(", ")}</>}
+              {stamps[0].scale !== 1 && <> · tamaño {Math.round(stamps[0].scale * 100)}%</>}
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setShowViewer(true)}>Cambiar</Button>
@@ -72,7 +74,7 @@ export function StepAppearance({ profile, doc, stampPos, setStampPos, onBack, on
 
       <div className="flex justify-between">
         <Button variant="secondary" onClick={onBack} icon={<ArrowLeft size={14} />}>Atrás</Button>
-        <Button onClick={onNext} size="lg" disabled={!stampPos} icon={<ArrowRight size={14} />}>Continuar</Button>
+        <Button onClick={onNext} size="lg" disabled={stamps.length === 0} icon={<ArrowRight size={14} />}>Continuar</Button>
       </div>
     </div>
   );

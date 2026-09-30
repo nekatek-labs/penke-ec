@@ -9,7 +9,7 @@ import { StepResult }     from "./StepResult";
 import type { FirmarResponse } from "../../lib/api";
 
 /** Posición del sello en coords PDF (lower-left). El backend convierte al anclaje nativo de FirmaEC. */
-/** Posición del sello en puntos PDF (esquina inferior izquierda) y escala proporcional (1 = 170 × 56 pt). */
+/** Posición de una firma visible en puntos PDF (esquina inferior izquierda) y escala proporcional (1 = 170 × 56 pt). */
 export interface StampPos { pagina: number; left: number; bottom: number; scale: number; }
 
 export type SignResult =
@@ -68,7 +68,7 @@ export function SignWizard({ profile, onBack, initialDocument = "" }: {
   const [doc,        setDoc]        = useState(initialDocument);
   const [batchFiles, setBatchFiles] = useState<BatchFile[]>([]);
   const [batchMode,  setBatchMode]  = useState(false);
-  const [stampPos,   setStampPos]   = useState<StampPos | null>(null);
+  const [stamps,     setStamps]     = useState<StampPos[]>([]);
   const [result,     setResult]     = useState<SignResult | null>(null);
 
   function goNext() { setStepIndex((i) => Math.min(i + 1, steps.length - 1)); }
@@ -78,7 +78,7 @@ export function SignWizard({ profile, onBack, initialDocument = "" }: {
   }
 
   function restart() {
-    setDoc(""); setBatchFiles([]); setStampPos(null); setResult(null);
+    setDoc(""); setBatchFiles([]); setStamps([]); setResult(null);
     setStepIndex(0);
   }
 
@@ -105,7 +105,7 @@ export function SignWizard({ profile, onBack, initialDocument = "" }: {
             <StepAppearance
               profile={profile}
               doc={doc}
-              stampPos={stampPos} setStampPos={setStampPos}
+              stamps={stamps} setStamps={setStamps}
               onBack={goBack} onNext={goNext}
             />
           )}
@@ -115,7 +115,7 @@ export function SignWizard({ profile, onBack, initialDocument = "" }: {
               doc={doc}
               batchMode={batchMode}
               batchFiles={batchFiles} setBatchFiles={setBatchFiles}
-              stampPos={stampPos}
+              stamps={stamps}
               onBack={goBack}
               onDone={(res) => { setResult(res); goNext(); }}
             />

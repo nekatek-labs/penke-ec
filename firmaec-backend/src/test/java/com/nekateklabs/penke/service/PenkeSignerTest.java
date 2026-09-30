@@ -177,6 +177,23 @@ class PenkeSignerTest {
     }
 
     @Test
+    void mismo_sello_en_varias_hojas_son_firmas_validas_encadenadas() throws Exception {
+        PenkeSigner s = signer();
+        byte[] pdf = Files.readAllBytes(pdfDePrueba());
+        for (int pagina = 1; pagina <= 2; pagina++) {
+            pdf = s.sign(pdf, visible(pagina, 400, 60));
+        }
+
+        assertEquals(2, verificarTodas(pdf).size());
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            for (int i = 0; i < 2; i++) {
+                assertEquals(1, doc.getPage(i).getAnnotations().size(), "Cada hoja debe llevar su sello");
+                assertEquals(400, doc.getPage(i).getAnnotations().get(0).getRectangle().getLowerLeftX(), 0.01);
+            }
+        }
+    }
+
+    @Test
     void sin_estampado_crea_firma_invisible() throws Exception {
         PenkeSigner.Request req = new PenkeSigner.Request("MARÍA JOSÉ PEÑA", "", "", Calendar.getInstance(),
             1, 0, 0, 0, 0, null);

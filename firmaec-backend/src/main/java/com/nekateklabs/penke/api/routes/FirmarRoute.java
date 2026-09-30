@@ -30,10 +30,12 @@ import java.security.cert.X509Certificate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -70,14 +72,46 @@ public class FirmarRoute implements Handler {
         try { return Integer.parseInt(v.toString()); } catch (Exception e) { return def; }
     }
 
+    /** Máximo de sellos por documento: cada uno es una firma incremental completa. */
+    static final int MAX_SELLOS = 50;
+
+    /** Un sello visible: página, esquina inferior izquierda en puntos PDF y escala. */
+    record Sello(int pagina, int left, int bottom, double scale) {
+        float width()  { return StampGeometry.width(scale); }
+        float height() { return StampGeometry.height(scale); }
+    }
+
+    /** Lee "sellos" (varias firmas visibles) o, si no viene, los campos de un solo sello. */
+    @SuppressWarnings("unchecked")
+    static List<Sello> sellos(Map<String, Object> body) {
+        List<Sello> out = new ArrayList<>();
+        if (body.get("sellos") instanceof List<?> lista) {
+            for (Object o : lista) {
+                if (!(o instanceof Map<?, ?> m)) continue;
+                Map<String, Object> s = (Map<String, Object>) m;
+                out.add(new Sello(num(s, "pagina", 1), num(s, "stampLeft", 0), num(s, "stampBottom", 0),
+                    StampGeometry.clampScale(dec(s, "stampScale", 1.0))));
+            }
+        }
+        if (out.isEmpty()) {
+            out.add(new Sello(num(body, "pagina", 1), num(body, "stampLeft", 0), num(body, "stampBottom", 0),
+                StampGeometry.clampScale(dec(body, "stampScale", 1.0))));
+        }
+        return out;
+    }
+
     /** PDF firmado y, si el QR es verificable, el registro publicado para /v/&lt;id&gt;. */
     private record Firma(byte[] pdf, String verificacionId, String verificacionUrl,
                          VerificationRegistry.Estado verificacionEstado) {}
 
+    /**
+     * Firma el documento una vez por sello, de forma incremental: cada sello es una
+     * firma PAdES completa del mismo titular. Todas comparten la fecha y, si el QR
+     * es verificable, un solo registro calculado sobre el PDF final.
+     */
     private Firma firmar(
         KeyStore ks, String alias, char[] password, X509Certificate cert, Path documento, boolean conSello,
-        int pagina, int stampLeft, int stampBottom, float stampW, float stampH,
-        String razonFirma, String localizacion, boolean qrVerificable
+        List<Sello> sellos, String razonFirma, String localizacion, boolean qrVerificable
     ) throws Exception {
         PrivateKey key = (PrivateKey) ks.getKey(alias, password);
         Certificate[] chain = ks.getCertificateChain(alias);
@@ -94,12 +128,17 @@ public class FirmarRoute implements Handler {
                 id != null ? verificaciones.url(id) : PenkeStampPainter.qrTexto(perfil, fechaIso))
             : null;
 
-        PenkeSigner.Request request = new PenkeSigner.Request(
-            perfil.nombre(), razonFirma, localizacion, GregorianCalendar.from(ahora),
-            pagina, stampLeft, stampBottom, stampW, stampH,
-            painter
-        );
-        byte[] pdf = new PenkeSigner(cms).sign(documento, request);
+        PenkeSigner signer = new PenkeSigner(cms);
+        byte[] pdf = Files.readAllBytes(documento);
+        // Sin sello visible se firma una sola vez
+        for (Sello s : conSello ? sellos : sellos.subList(0, 1)) {
+            PenkeSigner.Request request = new PenkeSigner.Request(
+                perfil.nombre(), razonFirma, localizacion, GregorianCalendar.from(ahora),
+                s.pagina(), s.left(), s.bottom(), s.width(), s.height(),
+                painter
+            );
+            pdf = signer.sign(pdf, request);
+        }
         if (id == null) return new Firma(pdf, null, null, null);
 
         byte[] registro = VerificationRegistry.registro(id, pdf, fechaIso, perfil, cert.getSerialNumber().toString(16));
@@ -123,15 +162,14 @@ public class FirmarRoute implements Handler {
         // QR con URL de verificación (publica un registro con los datos del sello); si no, QR con texto
         boolean qrVerificable = Boolean.parseBoolean(str(body, "qrVerificable",
             String.valueOf("true".equalsIgnoreCase(System.getenv("PENKE_QR_VERIFICABLE")))));
-        int    pagina      = num(body, "pagina", 1);
-        // stampLeft/stampBottom: lower-left en coords PDF (el frontend siempre envía lower-left)
-        int    stampLeft   = num(body, "stampLeft",   0);
-        int    stampBottom = num(body, "stampBottom", 0);
-        // Escala proporcional del sello elegida al posicionarlo (1 = 170 × 56 pt)
-        double stampScale  = StampGeometry.clampScale(dec(body, "stampScale", 1.0));
-        float  stampW      = StampGeometry.width(stampScale);
-        float  stampH      = StampGeometry.height(stampScale);
+        // Sellos en lower-left de coords PDF con su escala (1 = 170 × 56 pt); uno por firma
+        List<Sello> sellos = sellos(body);
         boolean conSello   = estampado != null && !estampado.isBlank();
+        if (conSello && sellos.size() > MAX_SELLOS) {
+            ctx.status(400).json(Map.of("code", "TOO_MANY_STAMPS",
+                "error", "Se pueden poner hasta " + MAX_SELLOS + " firmas en un documento."));
+            return;
+        }
 
         // Aceptar tanto el campo nuevo como el viejo para compatibilidad con perfiles anteriores
         String carpetaBase = str(body, "carpetaBaseUsuario", null);
@@ -190,29 +228,31 @@ public class FirmarRoute implements Handler {
         // Validar página y sello antes de firmar
         try (PDDocument pdfCheck = Loader.loadPDF(doc)) {
             int totalPages = pdfCheck.getNumberOfPages();
-            if (conSello && (pagina < 1 || pagina > totalPages)) {
-                ctx.status(400).json(Map.of(
-                    "code",  "INVALID_PAGE",
-                    "error", "Página " + pagina + " no existe en este documento (" + totalPages + " páginas)"
-                ));
-                return;
-            }
-            if (conSello) {
+            for (Sello s : conSello ? sellos : List.<Sello>of()) {
+                int pagina = s.pagina(), stampLeft = s.left(), stampBottom = s.bottom();
+                float stampW = s.width(), stampH = s.height();
+                if (pagina < 1 || pagina > totalPages) {
+                    ctx.status(400).json(Map.of(
+                        "code",  "INVALID_PAGE",
+                        "error", "Página " + pagina + " no existe en este documento (" + totalPages + " páginas)"
+                    ));
+                    return;
+                }
                 // CropBox en coords internas PDF sin invertir por rotación, igual que convertToPdfPoint() de PDF.js
                 PDRectangle box = pdfCheck.getPage(pagina - 1).getCropBox();
                 float pageLeft = box.getLowerLeftX(), pageBottom = box.getLowerLeftY();
                 float pageRight = box.getUpperRightX(), pageTop = box.getUpperRightY();
                 boolean outOfBounds =
-                    stampLeft                              < pageLeft   ||
-                    stampLeft   + stampW                   > pageRight  ||
-                    stampBottom                            < pageBottom ||
-                    stampBottom + stampH                   > pageTop;
+                    stampLeft               < pageLeft   ||
+                    stampLeft   + stampW    > pageRight  ||
+                    stampBottom             < pageBottom ||
+                    stampBottom + stampH    > pageTop;
                 if (outOfBounds) {
                     int sugLeft   = (int) Math.max(pageLeft,  Math.min(pageRight - stampW - StampGeometry.MARGIN_PT, stampLeft));
                     int sugBottom = (int) Math.max(pageBottom, Math.min(pageTop  - stampH - StampGeometry.MARGIN_PT, stampBottom));
                     ctx.status(400).json(Map.of(
                         "code",            "STAMP_OUT_OF_BOUNDS",
-                        "error",           "La firma quedaría parcialmente fuera de la página.",
+                        "error",           "La firma de la página " + pagina + " quedaría parcialmente fuera de la página.",
                         "suggestedLeft",   sugLeft,
                         "suggestedBottom", sugBottom
                     ));
@@ -223,7 +263,7 @@ public class FirmarRoute implements Handler {
 
         char[] password = (clave != null && !clave.isEmpty()) ? clave.toCharArray() : null;
         Firma firma = firmar(ks, alias, password, cert, doc.toPath(), conSello,
-            pagina, stampLeft, stampBottom, stampW, stampH, razonFirma, localizacion, qrVerificable);
+            sellos, razonFirma, localizacion, qrVerificable);
         byte[] firmado = firma.pdf();
 
         // Carpeta base: la indicada por el usuario o Documentos del sistema
@@ -295,17 +335,23 @@ public class FirmarRoute implements Handler {
             ));
         }
         if (conSello) {
-            // El motor dibuja el sello exactamente en el rectángulo pedido
-            Map<String, Object> pu = new HashMap<>();
-            pu.put("page",     pagina);
-            pu.put("left",     stampLeft);
-            pu.put("bottom",   stampBottom);
-            pu.put("right",    stampLeft + stampW);
-            pu.put("top",      stampBottom + stampH);
-            pu.put("widthPt",  stampW);
-            pu.put("heightPt", stampH);
-            pu.put("scale",    stampScale);
-            resp.put("placementUsed", pu);
+            // El motor dibuja cada sello exactamente en el rectángulo pedido
+            List<Map<String, Object>> usados = new ArrayList<>();
+            for (Sello s : sellos) {
+                Map<String, Object> pu = new HashMap<>();
+                pu.put("page",     s.pagina());
+                pu.put("left",     s.left());
+                pu.put("bottom",   s.bottom());
+                pu.put("right",    s.left() + s.width());
+                pu.put("top",      s.bottom() + s.height());
+                pu.put("widthPt",  s.width());
+                pu.put("heightPt", s.height());
+                pu.put("scale",    s.scale());
+                usados.add(pu);
+            }
+            resp.put("placementUsed", usados.get(0));
+            resp.put("sellosUsados", usados);
+            resp.put("firmas", usados.size());
         }
 
         ctx.json(resp);

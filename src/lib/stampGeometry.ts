@@ -11,6 +11,8 @@ export const STAMP_MIN_SCALE = 0.55;
 export const STAMP_MAX_SCALE = 2.0;
 /** Por debajo de esta escala el QR impreso puede costar leerlo. */
 export const STAMP_QR_WARN_SCALE = 0.75;
+/** Máximo de firmas visibles por documento (igual que el backend). */
+export const MAX_STAMPS = 50;
 
 export type Corner = "BL" | "BR" | "TL" | "TR";
 
