@@ -1,6 +1,6 @@
 [package]
 name = "penke-ec"
-version = "1.0.12"
+version = "1.0.13"
 description = "Cliente de escritorio para firma digital con certificados acreditados en Ecuador"
 authors = ["Charlie Cárdenas Toledo"]
 edition = "2021"

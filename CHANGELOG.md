@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.0.13] — 2026-09-30
+
+### Motor de firma propio
+- Penké firma y valida con su propio motor (PDFBox + Bouncy Castle). Las firmas son PAdES estándar y se validan en FirmaEC y Adobe Acrobat.
+- El certificado se valida contra las entidades acreditadas en Ecuador, con consulta de revocación por OCSP o CRL.
+
+### Sello y QR
+- Sello nuevo sin fondo, con los datos según el tipo de certificado: cargo, razón social y RUC para representantes legales.
+- QR en el sello; opcionalmente un QR verificable que abre una página de comprobación en penke.nekateklabs.com.
+
+### Firmar
+- Visor de PDF nuevo: todas las páginas se recorren con la rueda del mouse, Ctrl + rueda hace zoom y la vista es más nítida.
+- La firma se ubica con un clic, se arrastra entre páginas y se agranda o achica desde sus esquinas.
+- Multifirma: la misma firma en varias hojas del documento con el botón "Otra firma".
+- Aviso cuando la firma tapa otra firma existente o cuando queda demasiado pequeña para leer el QR.
+
+### Después de firmar
+- Botón Compartir para enviar el PDF firmado por WhatsApp, correo o Teams desde el panel de Windows, también en Firmados recientes e Historial.
+- Corregido "Abrir en lector PDF", que no abría el archivo.
+
+### Interfaz
+- Navegación, perfiles e historial rediseñados; modo oscuro, atajos de teclado y arrastrar un PDF a cualquier parte de la ventana.
+- Los nombres de archivo largos ya no se salen de las tarjetas y la miniatura del documento se ve correctamente.
+
+### Actualizaciones
+- Las actualizaciones se consultan en penke.nekateklabs.com. Si tienes la versión 1.0.12 o anterior, instala esta versión una vez desde penke.nekateklabs.com/descargar; las siguientes llegarán solas.
+
 ## [1.0.12] — 2026-09-14
 
 > Describe los cambios de esta versión aquí antes de hacer el release.
