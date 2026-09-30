@@ -10,6 +10,9 @@ import ec.gob.firmadigital.libreria.certificate.CertUtils;
 import ec.gob.firmadigital.libreria.certificate.to.DatosUsuario;
 import ec.gob.firmadigital.libreria.keystore.FileKeyStoreProvider;
 import ec.gob.firmadigital.libreria.utils.X509CertificateUtils;
+import ec.gob.firmadigital.service.BasicStampPainter;
+import ec.gob.firmadigital.service.CmsSignatureSigner;
+import ec.gob.firmadigital.service.PenkeSigner;
 import ec.gob.firmadigital.utils.PropertiesUtils;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
@@ -35,11 +38,18 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import javax.naming.ldap.LdapName;
+import javax.naming.ldap.Rdn;
 
 public class FirmarRoute implements Handler {
 
@@ -96,6 +106,90 @@ public class FirmarRoute implements Handler {
         return temporal;
     }
 
+    static final String MOTOR_FIRMAEC = "firmaec";
+    static final String MOTOR_PENKE   = "penke";
+
+    /** PENKE_MOTOR_FIRMA permite probar el motor Penke sin cambiar el frontend. */
+    private static String motorPorDefecto() {
+        String env = System.getenv("PENKE_MOTOR_FIRMA");
+        return env != null && !env.isBlank() ? env.trim() : MOTOR_FIRMAEC;
+    }
+
+    private static byte[] firmarConFirmaEc(
+        KeyStore ks, String alias, char[] password, Path documento, String estampado,
+        int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion
+    ) throws Exception {
+        // FirmaEC interpreta Point(x, y) como (left, top) del sello en coords PDF.
+        // El frontend siempre envía stampLeft/stampBottom (lower-left); convertimos aquí.
+        int firmaEcX = stampLeft;
+        int firmaEcY = stampBottom + StampGeometry.HEIGHT_PT;  // bottom → top (UPPER_LEFT anchor)
+
+        Path documentoParaFirmar = documento;
+        Path marcaTemporal = null;
+        try {
+            if (estampado != null && !estampado.isBlank()) {
+                marcaTemporal = prepararDocumentoConMarcaPenke(
+                    documentoParaFirmar, pagina, stampLeft, stampBottom
+                );
+                documentoParaFirmar = marcaTemporal;
+            }
+            return FirmaDigital.firmar(
+                ks, alias, documentoParaFirmar.toFile(),
+                password,
+                new Point(firmaEcX, firmaEcY),
+                pagina,
+                razonFirma,
+                localizacion,
+                estampado
+            );
+        } finally {
+            if (marcaTemporal != null) {
+                try { Files.deleteIfExists(marcaTemporal); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    /** Motor propio (PDFBox): la leyenda "Firmado mediante Penke" va dentro del sello. */
+    private static byte[] firmarConPenke(
+        KeyStore ks, String alias, char[] password, X509Certificate cert, Path documento, String estampado,
+        int pagina, int stampLeft, int stampBottom, String razonFirma, String localizacion
+    ) throws Exception {
+        PrivateKey key = (PrivateKey) ks.getKey(alias, password);
+        Certificate[] chain = ks.getCertificateChain(alias);
+        if (chain == null || chain.length == 0) chain = new Certificate[]{ cert };
+
+        String firmante = nombreFirmante(cert);
+        ZonedDateTime ahora = ZonedDateTime.now();
+        PenkeSigner.StampPainter painter = (estampado != null && !estampado.isBlank())
+            ? new BasicStampPainter(firmante, ahora.format(FECHA_SELLO))
+            : null;
+
+        PenkeSigner.Request request = new PenkeSigner.Request(
+            firmante, razonFirma, localizacion, GregorianCalendar.from(ahora),
+            pagina, stampLeft, stampBottom, StampGeometry.WIDTH_PT, StampGeometry.HEIGHT_PT,
+            painter
+        );
+        return new PenkeSigner(new CmsSignatureSigner(key, chain)).sign(documento, request);
+    }
+
+    private static final DateTimeFormatter FECHA_SELLO = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss xxx");
+
+    private static String nombreFirmante(X509Certificate cert) {
+        try {
+            DatosUsuario datos = CertEcUtils.getDatosUsuarios(cert);
+            if (datos != null && datos.getNombre() != null) {
+                String apellido = datos.getApellido() != null ? datos.getApellido() : "";
+                return (datos.getNombre() + " " + apellido).trim();
+            }
+        } catch (Exception ignored) {}
+        try {
+            for (Rdn rdn : new LdapName(cert.getSubjectX500Principal().getName()).getRdns()) {
+                if ("CN".equalsIgnoreCase(rdn.getType())) return rdn.getValue().toString();
+            }
+        } catch (Exception ignored) {}
+        return cert.getSubjectX500Principal().getName();
+    }
+
     @Override
     @SuppressWarnings("unchecked")
     public void handle(Context ctx) throws Exception {
@@ -109,6 +203,8 @@ public class FirmarRoute implements Handler {
         String estampado      = str(body, "estampado", null);
         String razonFirma     = str(body, "razonFirma", "");
         String localizacion   = str(body, "localizacion", "");
+        // Motor de firma: "firmaec" (librería oficial, por defecto) o "penke" (PDFBox, en pruebas)
+        String motor          = str(body, "motor", motorPorDefecto());
         int    pagina      = num(body, "pagina", 1);
         // stampLeft/stampBottom: lower-left en coords PDF (fronted siempre envía lower-left)
         int    stampLeft   = num(body, "stampLeft",   0);
@@ -120,6 +216,10 @@ public class FirmarRoute implements Handler {
 
         if (rutaDocumento == null) {
             ctx.status(400).json(Map.of("code", "MISSING_FIELD", "error", "Falta campo obligatorio: rutaDocumento"));
+            return;
+        }
+        if (!MOTOR_FIRMAEC.equals(motor) && !MOTOR_PENKE.equals(motor)) {
+            ctx.status(400).json(Map.of("code", "INVALID_ENGINE", "error", "Motor de firma desconocido: " + motor));
             return;
         }
 
@@ -221,38 +321,12 @@ public class FirmarRoute implements Handler {
             }
         }
 
-        // FirmaEC interpreta Point(x, y) como (left, top) del sello en coords PDF.
-        // El frontend siempre envía stampLeft/stampBottom (lower-left); convertimos aquí.
-        int firmaEcX = stampLeft;
-        int firmaEcY = stampBottom + StampGeometry.HEIGHT_PT;  // bottom → top (UPPER_LEFT anchor)
-
-        Path documentoParaFirmar = doc.toPath();
-        Path marcaTemporal = null;
-        byte[] firmado;
-        try {
-            if (estampado != null && !estampado.isBlank()) {
-                marcaTemporal = prepararDocumentoConMarcaPenke(
-                    documentoParaFirmar, pagina, stampLeft, stampBottom
-                );
-                documentoParaFirmar = marcaTemporal;
-            }
-
-            char[] password = (clave != null && !clave.isEmpty()) ? clave.toCharArray() : null;
-            firmado = FirmaDigital.firmar(
-                ks, alias, documentoParaFirmar.toFile(),
-                password,
-                new Point(firmaEcX, firmaEcY),
-                pagina,
-                razonFirma,
-                localizacion,
-                estampado
-            );
-
-        } finally {
-            if (marcaTemporal != null) {
-                try { Files.deleteIfExists(marcaTemporal); } catch (Exception ignored) {}
-            }
-        }
+        char[] password = (clave != null && !clave.isEmpty()) ? clave.toCharArray() : null;
+        byte[] firmado = MOTOR_PENKE.equals(motor)
+            ? firmarConPenke(ks, alias, password, cert, doc.toPath(), estampado,
+                pagina, stampLeft, stampBottom, razonFirma, localizacion)
+            : firmarConFirmaEc(ks, alias, password, doc.toPath(), estampado,
+                pagina, stampLeft, stampBottom, razonFirma, localizacion);
 
         if (firmado == null || firmado.length == 0) {
             ctx.status(500).json(Map.of("code", "SIGNED_BYTES_EMPTY", "error", "FirmaDigital.firmar() retornó vacío. Verifica el certificado y el PDF."));
@@ -323,6 +397,7 @@ public class FirmarRoute implements Handler {
         resp.put("firmante",       datos != null ? datos.getNombre() + " " + datos.getApellido() : alias);
         resp.put("cedula",         datos != null ? datos.getCedula() : "");
         resp.put("backendBuildId", BuildInfo.BUILD_ID);
+        resp.put("motor",          motor);
 
         // Leer el /Rect real del campo de firma que acaba de crearse en el PDF
         if (estampado != null && !estampado.isBlank()) {
