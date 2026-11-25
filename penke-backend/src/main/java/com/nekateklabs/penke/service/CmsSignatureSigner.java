@@ -109,7 +109,7 @@ public class CmsSignatureSigner implements SignatureInterface {
     }
 
     /** Atributos por defecto de BouncyCastle, sin signing-time y con signing-certificate-v2. */
-    private static final class PadesSignedAttributes implements CMSAttributeTableGenerator {
+    static final class PadesSignedAttributes implements CMSAttributeTableGenerator {
         private final Attribute signingCertificate;
 
         PadesSignedAttributes(Attribute signingCertificate) {

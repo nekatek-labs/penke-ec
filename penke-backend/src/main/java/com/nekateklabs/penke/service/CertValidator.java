@@ -85,6 +85,18 @@ public final class CertValidator {
         return validar(cert, cadena, fecha, revocacion, RAICES);
     }
 
+    /**
+     * Con anclas adicionales a las de Ecuador (Penké Web en pruebas locales, con
+     * la variable PENKE_WEB_CA_PRUEBA). En producción {@code extra} va vacío.
+     */
+    public static Resultado validar(X509Certificate cert, Collection<? extends Certificate> cadena,
+                                    Date fecha, boolean revocacion, Collection<X509Certificate> extra) {
+        if (extra == null || extra.isEmpty()) return validar(cert, cadena, fecha, revocacion);
+        Set<TrustAnchor> anclas = new HashSet<>(RAICES);
+        for (X509Certificate c : extra) anclas.add(new TrustAnchor(c, null));
+        return validar(cert, cadena, fecha, revocacion, anclas);
+    }
+
     /** Igual que {@link #validar(X509Certificate, Collection, Date, boolean)} con otras anclas (pruebas). */
     static Resultado validar(X509Certificate cert, Collection<? extends Certificate> cadena,
                              Date fecha, boolean revocacion, Set<TrustAnchor> anclas) {

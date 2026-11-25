@@ -1,0 +1,5 @@
+# Lo que se sube a Cloud Build para el motor de Penké Web (ojo: src/main/resources/ca/*.pem SÍ se sube)
+target/
+*.p12
+*.pfx
+.env
