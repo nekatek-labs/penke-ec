@@ -61,5 +61,9 @@ jobs:
             librsvg2-dev patchelf
       - name: Build embedded Java runtime
         run: npm run build:runtime
+      # jlink deja el runtime en solo lectura y rust-cache restaura esas copias en
+      # target/: si cambia un recurso (p. ej. el jar), tauri-build no puede sobrescribirlas.
+      - name: Permitir sobrescribir los recursos de la caché
+        run: chmod -R u+w src-tauri/target 2>/dev/null || true
       - name: cargo check
         run: cargo check --manifest-path src-tauri/Cargo.toml
