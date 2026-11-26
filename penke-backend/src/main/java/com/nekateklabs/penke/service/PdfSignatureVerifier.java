@@ -52,7 +52,15 @@ public final class PdfSignatureVerifier {
 
     /** Con otras anclas de confianza (pruebas). */
     static Resultado verificar(Path archivo, Set<TrustAnchor> anclas) throws Exception {
-        byte[] pdf = Files.readAllBytes(archivo);
+        return verificar(Files.readAllBytes(archivo), anclas);
+    }
+
+    /** Verifica un PDF en memoria (Penké Web: el documento no toca el disco). */
+    public static Resultado verificar(byte[] pdf) throws Exception {
+        return verificar(pdf, CertValidator.RAICES);
+    }
+
+    static Resultado verificar(byte[] pdf, Set<TrustAnchor> anclas) throws Exception {
         List<Firma> firmas = new ArrayList<>();
         long finUltimaFirma = 0;
         try (PDDocument doc = Loader.loadPDF(pdf)) {

@@ -3,7 +3,9 @@ package com.nekateklabs.penke.web;
 import com.nekateklabs.penke.api.StampGeometry;
 import com.nekateklabs.penke.service.CertProfile;
 import com.nekateklabs.penke.service.CertValidator;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nekateklabs.penke.service.FirmaDiferida;
+import com.nekateklabs.penke.service.PdfSignatureVerifier;
 import com.nekateklabs.penke.service.PenkeSigner;
 import com.nekateklabs.penke.service.PenkeStampPainter;
 import io.javalin.Javalin;
@@ -65,7 +67,10 @@ public final class WebServer {
     static final int MAX_CADENA = 10;
     static final ZoneId ECUADOR = ZoneId.of("America/Guayaquil");
     static final DateTimeFormatter FECHA_SELLO = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss 'UTC'xxx");
-    static final String CABECERAS_EXPUESTAS = "Penke-Atributos, Penke-Algoritmo, Penke-Firmante, Penke-Aviso";
+    static final String CABECERAS_EXPUESTAS = "Penke-Atributos, Penke-Algoritmo, Penke-Firmante, Penke-Aviso, Penke-Perfil, Penke-Fecha, Penke-Serie";
+    /** Id del QR verificable: el mismo formato que VerificationRegistry.nuevoId(). */
+    static final Pattern QR_ID = Pattern.compile("^[A-Za-z0-9_-]{22}$");
+    static final String URL_VERIFICACION = env("PENKE_VERIFICACION_URL", "https://penke.nekateklabs.com").replaceAll("/+$", "");
 
     /** Un problema que se le muestra tal cual a la persona. */
     static final class ErrorWeb extends RuntimeException {
@@ -78,6 +83,8 @@ public final class WebServer {
             this.code = code;
         }
     }
+
+    static final ObjectMapper JSON = new ObjectMapper();
 
     private final Set<String> origenes;
     private final Limitador limitador;
@@ -103,7 +110,7 @@ public final class WebServer {
             }
             LOG.warning("PENKE_WEB_CA_PRUEBA activa: se aceptan certificados de una CA de prueba");
         }
-        new WebServer(origenes, new Limitador(60, 10 * 60_000L), extra).crear().start("0.0.0.0", puerto);
+        new WebServer(origenes, new Limitador(200, 10 * 60_000L), extra).crear().start("0.0.0.0", puerto);
         LOG.info("Penké Web (motor) en el puerto " + puerto + "; orígenes " + origenes);
     }
 
@@ -152,6 +159,7 @@ public final class WebServer {
         app.get("/salud", ctx -> ctx.result("ok"));
         app.post("/v1/preparar", this::preparar);
         app.post("/v1/completar", this::completar);
+        app.post("/v1/verificar", this::verificar);
         return app;
     }
 
@@ -170,6 +178,11 @@ public final class WebServer {
         double escala = StampGeometry.clampScale(decimalOr(ctx.formParam("escala"), 1.0));
         String razon = texto(ctx.formParam("razon"), 120);
         String lugar = texto(ctx.formParam("lugar"), 120);
+        // QR verificable: el navegador elige el id y, al terminar, publica el registro firmado en /v/<id>
+        String qrId = ctx.formParam("qrId");
+        if (qrId != null && !qrId.isBlank() && !QR_ID.matcher(qrId).matches()) {
+            throw new ErrorWeb(400, "INVALID_FIELD", "El identificador del QR no es válido.");
+        }
 
         CertValidator.Resultado v = CertValidator.validar(cert, cadena, new Date(), true, anclasExtra);
         if (!v.valido() && v.estado() != CertValidator.Estado.REVOCACION_DESCONOCIDA) {
@@ -189,8 +202,9 @@ public final class WebServer {
 
         CertProfile perfil = CertProfile.from(cert);
         ZonedDateTime ahora = ZonedDateTime.now(ECUADOR).truncatedTo(ChronoUnit.SECONDS);
-        PenkeStampPainter sello = new PenkeStampPainter(perfil, ahora.format(FECHA_SELLO),
-            PenkeStampPainter.qrTexto(perfil, ahora.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)));
+        String fechaIso = ahora.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        String qr = qrId != null && !qrId.isBlank() ? URL_VERIFICACION + "/v/" + qrId : PenkeStampPainter.qrTexto(perfil, fechaIso);
+        PenkeStampPainter sello = new PenkeStampPainter(perfil, ahora.format(FECHA_SELLO), qr);
         PenkeSigner.Request request = new PenkeSigner.Request(perfil.nombre(), razon, lugar,
             GregorianCalendar.from(ahora), pagina, left, bottom, ancho, alto, sello);
 
@@ -199,6 +213,13 @@ public final class WebServer {
 
         ctx.header("Penke-Atributos", Base64.getEncoder().encodeToString(atributos));
         ctx.header("Penke-Algoritmo", FirmaDiferida.algoritmo(cert));
+        // Para el registro del QR verificable (mismos campos que VerificationRegistry.registro)
+        ctx.header("Penke-Perfil", cabecera(JSON.writeValueAsString(Map.of(
+            "tipo", perfil.tipo().name(), "nombre", perfil.nombre(), "cargo", perfil.cargo(),
+            "razonSocial", perfil.razonSocial(), "ruc", perfil.ruc(),
+            "cedula", perfil.esEmpresa() ? "" : perfil.cedulaEnmascarada()))));
+        ctx.header("Penke-Fecha", fechaIso);
+        ctx.header("Penke-Serie", cert.getSerialNumber().toString(16));
         ctx.header("Penke-Firmante", cabecera(perfil.nombre()));
         if (v.estado() == CertValidator.Estado.REVOCACION_DESCONOCIDA) {
             ctx.header("Penke-Aviso", cabecera(v.detalle()));
@@ -207,6 +228,37 @@ public final class WebServer {
     }
 
     // ── Paso 2 ───────────────────────────────────────────────────────────────
+
+    // ── Verificar ────────────────────────────────────────────────────────────
+
+    /** Firmas de un PDF: integridad, certificado (cadena de Ecuador y revocación) y cambios posteriores. */
+    void verificar(Context ctx) throws Exception {
+        if (!limitador.permitir(ip(ctx))) {
+            throw new ErrorWeb(429, "TOO_MANY_REQUESTS", "Demasiadas consultas seguidas. Espera unos minutos.");
+        }
+        byte[] pdf = archivo(ctx, "pdf");
+        try (PDDocument doc = abrir(pdf)) { /* solo valida que se pueda leer */ }
+        PdfSignatureVerifier.Resultado r = PdfSignatureVerifier.verificar(pdf);
+        List<Map<String, Object>> firmas = new ArrayList<>();
+        for (PdfSignatureVerifier.Firma f : r.firmas()) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("nombre", f.titular().nombre());
+            m.put("tipo", f.titular().tipo().name());
+            m.put("cargo", f.titular().cargo());
+            m.put("razonSocial", f.titular().razonSocial());
+            m.put("ruc", f.titular().ruc());
+            m.put("cedula", f.titular().esEmpresa() ? "" : f.titular().cedulaEnmascarada());
+            m.put("entidad", f.entidad());
+            m.put("fecha", f.fecha() != null ? f.fecha().toInstant().toString() : null);
+            m.put("razon", f.razon());
+            m.put("integra", f.integra());
+            m.put("certificado", f.certificado().estado().name());
+            m.put("valida", f.valida());
+            m.put("aviso", f.aviso());
+            firmas.add(m);
+        }
+        ctx.json(Map.of("firmas", firmas, "documentoValido", r.documentoValido()));
+    }
 
     void completar(Context ctx) throws Exception {
         if (!limitador.permitir(ip(ctx))) {
