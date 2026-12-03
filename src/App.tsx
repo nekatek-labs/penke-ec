@@ -9,6 +9,7 @@ import { FirmarPage }       from "./pages/FirmarPage";
 import { VerificarPage }    from "./pages/VerificarPage";
 import { ValidarPage }      from "./pages/ValidarPage";
 import { HistorialPage }    from "./pages/HistorialPage";
+import { IaPage }           from "./pages/IaPage";
 import { usePresets }       from "./hooks/usePresets";
 import { useAppUpdater }   from "./hooks/useAppUpdater";
 import { AppUpdater }      from "./components/AppUpdater";
@@ -35,6 +36,7 @@ function AnimatedRoutes() {
           <Route path="/verificar" element={<VerificarPage />} />
           <Route path="/validar"   element={<ValidarPage />} />
           <Route path="/historial" element={<HistorialPage />} />
+          <Route path="/ia"        element={<IaPage />} />
         </Routes>
       </motion.div>
     </AnimatePresence>

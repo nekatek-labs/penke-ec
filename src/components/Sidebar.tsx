@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { PenLine, ShieldCheck, BadgeCheck, Home, RefreshCw, History, Keyboard, Monitor, Sun, Moon } from "lucide-react";
+import { PenLine, ShieldCheck, BadgeCheck, Home, RefreshCw, History, Keyboard, Monitor, Sun, Moon, Plug } from "lucide-react";
 import { useTheme, type Tema } from "../hooks/useTheme";
 import imagotipoWhite from "../assets/penke-imagotipo-white.svg";
 
@@ -9,6 +9,7 @@ const links = [
   { to: "/verificar",  Icon: ShieldCheck, label: "Verificar PDF firmado" },
   { to: "/validar",    Icon: BadgeCheck,  label: "Revisar certificado" },
   { to: "/historial",  Icon: History,     label: "Historial" },
+  { to: "/ia",         Icon: Plug,        label: "Conectar con tu IA" },
 ];
 
 const APP_VERSION = __APP_VERSION__;

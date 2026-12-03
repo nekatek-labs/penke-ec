@@ -113,6 +113,16 @@ jobs:
           if ($null -eq $msix) { throw "No se generó ningún MSIX." }
           gh release upload "${{ github.ref_name }}" $msix.FullName --clobber
 
+      - name: Upload Penké MCP package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/build-mcp-zip.mjs
+          $zip = Get-ChildItem -LiteralPath "dist-mcp" -Filter "penke-mcp-*.zip" | Select-Object -First 1
+          if ($null -eq $zip) { throw "No se generó el paquete del MCP." }
+          gh release upload "${{ github.ref_name }}" $zip.FullName --clobber
+
   build-macos:
     runs-on: macos-latest
     permissions:

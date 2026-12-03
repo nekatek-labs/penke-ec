@@ -38,3 +38,4 @@ penke-backend.jar
 *.njsproj
 *.sln
 *.sw?
+dist-mcp

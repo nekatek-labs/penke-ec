@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{Manager, State};
 
+mod mcp;
 mod share;
 
 // ── Almacén seguro: genera/recupera la clave maestra del vault Stronghold ─────
@@ -168,6 +169,38 @@ fn base64_encode(data: &[u8]) -> String {
         );
     }
     out
+}
+
+struct McpLanzador(Mutex<Option<mcp::Lanzador>>);
+
+fn lanzador_mcp(state: &State<McpLanzador>) -> Result<mcp::Lanzador, String> {
+    state
+        .0
+        .lock()
+        .map_err(|_| "No se pudo leer la configuración del MCP".to_string())?
+        .clone()
+        .ok_or_else(|| "Penké todavía no terminó de iniciar".to_string())
+}
+
+/// Configuración del MCP de Penké y los clientes de IA encontrados.
+#[tauri::command]
+fn mcp_configuracion(state: State<McpLanzador>) -> Result<mcp::Configuracion, String> {
+    Ok(mcp::configuracion(&lanzador_mcp(&state)?))
+}
+
+/// Registra Penké en un cliente de IA (claude-desktop, claude-code o cursor).
+#[tauri::command]
+fn mcp_conectar(state: State<McpLanzador>, cliente: String) -> Result<mcp::Configuracion, String> {
+    let l = lanzador_mcp(&state)?;
+    mcp::conectar(&cliente, &l)?;
+    Ok(mcp::configuracion(&l))
+}
+
+#[tauri::command]
+fn mcp_desconectar(state: State<McpLanzador>, cliente: String) -> Result<mcp::Configuracion, String> {
+    let l = lanzador_mcp(&state)?;
+    mcp::desconectar(&cliente)?;
+    Ok(mcp::configuracion(&l))
 }
 
 struct JavaProcess(Mutex<Option<Child>>);
@@ -337,9 +370,13 @@ pub fn run() {
             verificar_archivo,
             get_vault_key,
             backend_session_token,
+            mcp_configuracion,
+            mcp_conectar,
+            mcp_desconectar,
         ])
         .manage(BackendSessionToken(Mutex::new(token.clone())))
         .manage(JavaProcess(Mutex::new(None)))
+        .manage(McpLanzador(Mutex::new(None)))
         .setup(|app| {
             let app_handle = app.handle().clone();
 
@@ -352,6 +389,15 @@ pub fn run() {
             };
 
             let java = find_java(app);
+
+            // El MCP usa el mismo Java y el mismo JAR. En la app instalada, si
+            // una IA ya tenía a Penké con rutas de otra versión, se actualizan.
+            let lanzador = mcp::Lanzador::new(&java, &jar_path);
+            *app.state::<McpLanzador>().0.lock().unwrap() = Some(lanzador.clone());
+            #[cfg(not(debug_assertions))]
+            std::thread::spawn(move || mcp::refrescar(&lanzador));
+            #[cfg(debug_assertions)]
+            let _ = lanzador;
             let jar_size = std::fs::metadata(&jar_path).map(|m| m.len()).unwrap_or(0);
 
             println!(
