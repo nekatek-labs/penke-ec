@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.15] — 2026-12-03
+
+### Corregido
+- En Windows, la versión 1.0.14 se cerraba al abrirse. Si la tienes instalada, descarga esta versión una vez desde penke.nekateklabs.com/descargar; las siguientes llegarán solas.
+
+Incluye todo lo de la 1.0.14: firma desde tu IA (Claude, Codex, Cursor), sello sin borde y firma que se achica hasta el 40 %.
 ## [1.0.14] — 2026-12-03
 
 ### Firma desde tu IA
