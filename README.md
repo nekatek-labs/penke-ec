@@ -5,8 +5,8 @@
 <p align="center"><strong>Tu firma digital, auténtica.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/CharlieCardenasToledo/penke-ec/actions/workflows/ci.yml"><img src="https://github.com/CharlieCardenasToledo/penke-ec/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/CharlieCardenasToledo/penke-ec/releases/latest"><img src="https://img.shields.io/github/v/release/CharlieCardenasToledo/penke-ec?display_name=tag&sort=semver" alt="Última versión" /></a>
+  <a href="https://github.com/nekatek-labs/penke-ec/actions/workflows/ci.yml"><img src="https://github.com/nekatek-labs/penke-ec/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/nekatek-labs/penke-ec/releases/latest"><img src="https://img.shields.io/github/v/release/nekatek-labs/penke-ec?display_name=tag&sort=semver" alt="Última versión" /></a>
   <img src="https://img.shields.io/badge/plataformas-Windows%20%7C%20macOS%20%7C%20Linux-2563eb" alt="Plataformas" />
   <img src="https://img.shields.io/badge/licencia-MIT-16a34a" alt="Licencia MIT" />
 </p>
@@ -17,32 +17,18 @@ Penké es una aplicación de escritorio para firmar, verificar y validar documen
 
 ## Descargas
 
-Versión estable actual: **[v1.0.9](https://github.com/CharlieCardenasToledo/penke-ec/releases/tag/v1.0.9)**
+Siempre la versión más reciente, desde la página de Penké: **[penke.nekateklabs.com](https://penke.nekateklabs.com)**.
 
-### Windows
-
-| Instalador | Recomendado para | Enlace |
+| Sistema | Paquete | Enlace |
 |---|---|---|
-| `.exe` | Instalación sencilla para la mayoría de usuarios | [Descargar instalador Windows](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC_1.0.9_x64-setup.exe) |
-| `.msi` | Despliegues administrados y empresariales | [Descargar paquete MSI](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC_1.0.9_x64_en-US.msi) |
-| `.msix` | Publicación en Microsoft Store; firma gestionada por Store | [Ver paquetes de la release](https://github.com/CharlieCardenasToledo/penke-ec/releases) |
+| Windows 10 y 11 | `.exe` | [Descargar para Windows](https://penke.nekateklabs.com/descargar?os=windows) |
+| macOS con Apple Silicon (M1 o más nuevo) | `.dmg` | [Descargar para macOS](https://penke.nekateklabs.com/descargar?os=mac) |
+| macOS con procesador Intel | `.dmg` | [Descargar para Mac Intel](https://penke.nekateklabs.com/descargar?os=mac-intel) |
+| Ubuntu, Debian y derivadas | `.deb` | [Descargar paquete DEB](https://penke.nekateklabs.com/descargar?os=deb) |
+| Fedora, RHEL, openSUSE y derivadas | `.rpm` | [Descargar paquete RPM](https://penke.nekateklabs.com/descargar?os=rpm) |
+| Penké desde tu IA, sin instalar la app (Windows) | `.zip` | [Descargar paquete MCP](https://penke.nekateklabs.com/descargar?os=mcp) |
 
-### macOS
-
-| Paquete | Arquitectura | Enlace |
-|---|---|---|
-| `.dmg` | Universal — Intel y Apple Silicon | [Descargar instalador macOS](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC_1.0.9_universal.dmg) |
-| `.tar.gz` | Universal — distribución alternativa | [Descargar paquete macOS](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC_universal.app.tar.gz) |
-
-### Linux
-
-| Paquete | Distribuciones | Enlace |
-|---|---|---|
-| `.AppImage` | Portátil; compatible con la mayoría de distribuciones | [Descargar AppImage](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC_1.0.9_amd64.AppImage) |
-| `.deb` | Debian, Ubuntu y derivadas | [Descargar paquete DEB](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC_1.0.9_amd64.deb) |
-| `.rpm` | Fedora, RHEL, openSUSE y derivadas | [Descargar paquete RPM](https://github.com/CharlieCardenasToledo/penke-ec/releases/download/v1.0.9/Penke.EC-1.0.9-1.x86_64.rpm) |
-
-Consulta la [página completa de releases](https://github.com/CharlieCardenasToledo/penke-ec/releases) para ver el historial y las notas de cada versión.
+El `.msi`, el `.AppImage` y los demás paquetes están en la [página de releases](https://github.com/nekatek-labs/penke-ec/releases), con el historial y las notas de cada versión.
 
 ### Actualizaciones desde la aplicación
 
@@ -136,7 +122,7 @@ El workflow de GitHub Actions genera automáticamente los instaladores para Wind
 Las releases incluyen artefactos firmados para que el actualizador pueda verificar su autenticidad. La clave privada nunca debe entrar al repositorio. La primera vez, guárdala como secreto de GitHub desde PowerShell:
 
 ```powershell
-Get-Content -LiteralPath .tauri-updater.key -Raw | gh secret set TAURI_SIGNING_PRIVATE_KEY --repo CharlieCardenasToledo/penke-ec
+Get-Content -LiteralPath .tauri-updater.key -Raw | gh secret set TAURI_SIGNING_PRIVATE_KEY --repo nekatek-labs/penke-ec
 ```
 
 Conserva `.tauri-updater.key` en un lugar seguro y no la compartas. Si se pierde, las instalaciones existentes no podrán validar nuevas actualizaciones; en ese caso habría que generar una nueva clave y publicar una nueva versión base.

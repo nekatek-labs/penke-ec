@@ -45,7 +45,7 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkzQTZBNUM2NEIyOUEwOTMKUldTVG9DbEx4cVdtazVkeE4wMG9xaUkreDlHSm5DZS9DVWV5QmM2RFpZUEJuWlhpYmE3MlRjR1gK",
       "endpoints": [
         "https://penke.nekateklabs.com/updates/latest.json",
-        "https://github.com/CharlieCardenasToledo/penke-ec/releases/latest/download/latest.json"
+        "https://github.com/nekatek-labs/penke-ec/releases/latest/download/latest.json"
       ]
     }
   }

@@ -15,7 +15,7 @@
 ### Primeros pasos
 
 ```bash
-git clone https://github.com/CharlieCardenasToledo/penke-ec.git
+git clone https://github.com/nekatek-labs/penke-ec.git
 cd penke-ec
 npm install
 npm run tauri dev
