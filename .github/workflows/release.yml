@@ -46,7 +46,11 @@ jobs:
           "MAVEN_CMD=$($mavenCmd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        # Rust fijo: el stable de diciembre de 2026 enlaza NtReadFile y
+        # NtCreateNamedPipeFile contra vertdll.dll y la app se cae al lanzar Java.
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.1
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -85,6 +89,13 @@ jobs:
         run: |
           npm run tauri build -- --bundles nsis
           npm run build:msix
+
+      - name: Check Windows executable imports
+        shell: pwsh
+        run: |
+          $exe = "src-tauri\target\release\penke-ec.exe"
+          $texto = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+          if ($texto.Contains("vertdll.dll")) { throw "penke-ec.exe importa vertdll.dll: se cerraría al abrir. Revisa la versión de Rust." }
 
       - name: Release notes
         id: notes
@@ -145,8 +156,9 @@ jobs:
           java-version: 17
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.94.1
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Rust cache
@@ -209,7 +221,11 @@ jobs:
           java-version: 17
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        # Rust fijo: el stable de diciembre de 2026 enlaza NtReadFile y
+        # NtCreateNamedPipeFile contra vertdll.dll y la app se cae al lanzar Java.
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.94.1
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
