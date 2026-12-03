@@ -1,28 +1,57 @@
 name: Release macOS
 
-# Cada sistema publica por su cuenta: si uno se demora o falla (p. ej. no hay
-# máquina de macOS), los demás suben sus instaladores igual. Se relanza solo
-# el que falló: gh workflow run release-macos.yml --ref vX.Y.Z
+# Cada sistema publica por su cuenta: si uno se demora o falla, los demás suben
+# sus instaladores igual.
+#
+# macOS sale en dos instaladores, uno por procesador, cada uno armado en su
+# propia máquina: el runtime Java que va dentro es del procesador de la máquina
+# que lo arma, así que un "universal" hecho en Apple Silicon no abría en Intel.
+# Además, las máquinas Apple Silicon de GitHub suelen estar saturadas ("not
+# acquired"): con dos trabajos separados, si una no llega la otra publica igual.
+#
+# Para armar macOS de una versión ya publicada (aunque su tag sea anterior a
+# este archivo):  gh workflow run release-macos.yml -f tag=vX.Y.Z
 
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versión a armar (p. ej. v1.0.15)"
+        required: true
 
 concurrency:
-  group: release-macos-${{ github.ref }}
+  group: release-macos-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-macos:
-    runs-on: macos-latest
+    name: build-macos (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     permissions:
       contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: apple-silicon
+            runner: macos-15
+            target: aarch64-apple-darwin
+          - arch: intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -40,12 +69,13 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.94.1
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.target }}
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: ${{ matrix.target }}
 
       - name: Install dependencies
         run: npm ci
@@ -64,7 +94,7 @@ jobs:
       - name: Release notes
         id: notes
         shell: bash
-        run: node scripts/release-notes.mjs "${{ github.ref_name }}" --github
+        run: node scripts/release-notes.mjs "$TAG" --github
 
       - name: Build & release
         uses: tauri-apps/tauri-action@v0
@@ -72,9 +102,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         with:
-          args: --target universal-apple-darwin
-          tagName: ${{ github.ref_name }}
-          releaseName: "Penké EC ${{ github.ref_name }}"
+          args: --target ${{ matrix.target }}
+          tagName: ${{ env.TAG }}
+          releaseName: "Penké EC ${{ env.TAG }}"
           # Repositorio privado: las notas van completas, tomadas del CHANGELOG
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
