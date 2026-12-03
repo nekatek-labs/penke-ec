@@ -38,7 +38,7 @@ export function StampPreview({ width, height, titular }: Props) {
   return (
     <div
       className="w-full h-full flex items-center bg-white/85 select-none overflow-hidden"
-      style={{ border: `${Math.max(0.6 * f, 0.75)}px solid #cbd5e1`, padding: pad, gap: pad }}
+      style={{ border: `${Math.max(0.6 * f, 0.75)}px solid transparent`, padding: pad, gap: pad }}
       aria-hidden
     >
       <svg width={qr} height={qr} viewBox={`0 0 ${QR_SIZE} ${QR_SIZE}`} className="flex-shrink-0" shapeRendering="crispEdges">

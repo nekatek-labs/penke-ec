@@ -204,4 +204,20 @@ class PenkeStampPainterTest {
         assertTrue(texto.contains("C.I.: ******5678"), texto);
         assertFalse(texto.contains("1712345678"), "El QR no debe exponer la cédula completa");
     }
+
+    @Test
+    void el_sello_no_dibuja_borde() throws Exception {
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                new PenkeStampPainter(EMPRESA, "03/12/2026 10:00:00 UTC-05:00", "https://penke.nekateklabs.com/v/x")
+                    .paint(doc, cs, W, H);
+            }
+            org.apache.pdfbox.pdfparser.PDFStreamParser parser = new org.apache.pdfbox.pdfparser.PDFStreamParser(page);
+            boolean trazo = parser.parse().stream().anyMatch(t -> t instanceof org.apache.pdfbox.contentstream.operator.Operator op
+                && List.of("S", "s", "B", "B*", "b", "b*").contains(op.getName()));
+            assertFalse(trazo, "El sello solo rellena (QR) y escribe texto: ningún trazo de borde");
+        }
+    }
 }

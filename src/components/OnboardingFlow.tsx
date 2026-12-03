@@ -38,14 +38,13 @@ function parseCN(dn: string): string {
 // ─── Mini SVG previews de cada tipo de sello ─────────────────────────────────
 
 function MiniDocPenke() {
-  // Réplica del sello de Penké: borde fino, QR a la izquierda y datos del titular
+  // Réplica del sello de Penké: sin borde, QR a la izquierda y datos del titular
   return (
     <svg viewBox="0 0 64 80" className="w-full h-full drop-shadow-sm">
       <rect x="2" y="2" width="60" height="76" rx="3" fill="white" stroke="#e2e8f0" strokeWidth="1.5" />
       {[10, 15, 20, 25, 30, 35].map((y) => (
         <rect key={y} x="7" y={y} width={y % 10 === 0 ? 38 : 48} height="2.5" rx="1.25" fill="#f1f5f9" />
       ))}
-      <rect x="5" y="52" width="54" height="20" rx="1" fill="none" stroke="#cbd5e1" strokeWidth="0.75" />
       <rect x="7" y="54" width="16" height="16" fill="#0f172a" />
       <rect x="8.5" y="55.5" width="13" height="13" fill="white" />
       <rect x="9.5" y="56.5" width="4" height="4" fill="#0f172a" />

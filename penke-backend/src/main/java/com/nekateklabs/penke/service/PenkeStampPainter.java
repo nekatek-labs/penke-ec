@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sello del motor Penke: borde, QR y los datos del
+ * Sello del motor Penke (sin borde): QR y los datos del
  * titular. Si el certificado es de empresa muestra cargo, razón social y RUC.
  * El texto se reduce hasta caber en el recuadro; con qrPayload se dibuja un QR
  * vectorial a la izquierda.
@@ -32,7 +32,6 @@ public class PenkeStampPainter implements PenkeSigner.StampPainter {
     static final Color TINTA = new Color(0x0F172A);
     static final Color TEXTO = new Color(0x334155);
     static final Color TENUE = new Color(0x64748B);
-    static final Color BORDE = new Color(0xCBD5E1);
     static final Color AZUL  = new Color(0x2563EB);
 
     static final float BORDER = 0.6f;
@@ -92,11 +91,9 @@ public class PenkeStampPainter implements PenkeSigner.StampPainter {
         PDFont regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
         PDFont bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
 
-        // Solo el borde; el interior queda transparente para dejar ver el documento
-        cs.setStrokingColor(BORDE);
-        cs.setLineWidth(BORDER);
-        cs.addRect(BORDER / 2, BORDER / 2, width - BORDER, height - BORDER);
-        cs.stroke();
+        // Sin borde ni fondo: el sello deja ver el documento. BORDER se mantiene como margen
+        // para que el QR y el texto queden en la misma posición de siempre.
+
 
         float x = BORDER + PAD;
         if (qrPayload != null && !qrPayload.isBlank()) {
