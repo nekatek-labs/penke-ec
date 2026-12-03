@@ -1,10 +1,18 @@
-name: Release
+name: Release Windows
+
+# Cada sistema publica por su cuenta: si uno se demora o falla (p. ej. no hay
+# máquina de macOS), los demás suben sus instaladores igual. Se relanza solo
+# el que falló: gh workflow run release-windows.yml --ref vX.Y.Z
 
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
+
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -133,143 +141,3 @@ jobs:
           $zip = Get-ChildItem -LiteralPath "dist-mcp" -Filter "penke-mcp-*.zip" | Select-Object -First 1
           if ($null -eq $zip) { throw "No se generó el paquete del MCP." }
           gh release upload "${{ github.ref_name }}" $zip.FullName --clobber
-
-  build-macos:
-    runs-on: macos-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.94.1
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Java backend
-        run: npm run build:backend
-
-      - name: Build embedded Java runtime
-        run: npm run build:runtime
-
-      - name: Validate updater signing configuration
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: test -n "$TAURI_SIGNING_PRIVATE_KEY"
-
-      - name: Release notes
-        id: notes
-        shell: bash
-        run: node scripts/release-notes.mjs "${{ github.ref_name }}" --github
-
-      - name: Build & release
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        with:
-          args: --target universal-apple-darwin
-          tagName: ${{ github.ref_name }}
-          releaseName: "Penké EC ${{ github.ref_name }}"
-          # Repositorio privado: las notas van completas, tomadas del CHANGELOG
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
-          prerelease: false
-
-  build-linux:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Rust
-        # Rust fijo: el stable de diciembre de 2026 enlaza NtReadFile y
-        # NtCreateNamedPipeFile contra vertdll.dll y la app se cae al lanzar Java.
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.94.1
-
-      - name: Rust cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Instalar dependencias del sistema (Tauri en Linux)
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            librsvg2-dev patchelf
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Java backend
-        run: npm run build:backend
-
-      - name: Build embedded Java runtime
-        run: npm run build:runtime
-
-      - name: Validate updater signing configuration
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: test -n "$TAURI_SIGNING_PRIVATE_KEY"
-
-      - name: Release notes
-        id: notes
-        shell: bash
-        run: node scripts/release-notes.mjs "${{ github.ref_name }}" --github
-
-      - name: Build & release
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        with:
-          # AppImage/linuxdeploy falla de forma intermitente en Ubuntu 24.04.
-          # Debian y RPM son los formatos Linux soportados y reproducibles.
-          args: --bundles deb,rpm
-          tagName: ${{ github.ref_name }}
-          releaseName: "Penké EC ${{ github.ref_name }}"
-          # Repositorio privado: las notas van completas, tomadas del CHANGELOG
-          releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: false
-          prerelease: false
