@@ -96,7 +96,7 @@ class DetectorFirmasTest {
             texto(cs, 260, 185, 10, "María López");
         }));
         Candidato c = a.candidatos().stream().filter(x -> x.tipo() == Tipo.LINEA).findFirst().orElseThrow();
-        assertTrue(c.escala() < 0.75 && c.escala() >= 0.55, "escala " + c.escala());
+        assertTrue(c.escala() < 0.75 && c.escala() >= 0.4, "escala " + c.escala());
         assertEquals("QR_PEQUENO", c.calidad());
         assertTrue(r(c.sello()).y1() < 243, "No tapa el párrafo de arriba: " + c.sello());
     }
@@ -284,23 +284,120 @@ class DetectorFirmasTest {
         assertTrue(s.y0() > 180, "Se queda cerca del bloque: " + s);
     }
 
-    @Test
-    void celda_de_tabla_demasiado_baja_no_escapa_de_la_tabla() throws Exception {
-        Analisis a = analizar(documento(cs -> {
+    /** Tabla de 3 columnas: encabezado de 14 pt, fila vacía de {@code alto} pt y fila de cargos. */
+    static Dibujo tablaDeFirmas(float alto, boolean centrados) {
+        return cs -> {
+            float y2 = 486 - alto, y3 = y2 - 18;
             cs.setLineWidth(0.6f);
-            // Tabla: encabezado (14 pt), fila vacía de 28 pt y fila de cargos
-            for (float y : new float[]{500, 486, 458, 440}) { cs.moveTo(50, y); cs.lineTo(545, y); }
-            for (float x : new float[]{50, 215, 380, 545}) { cs.moveTo(x, 500); cs.lineTo(x, 440); }
+            for (float y : new float[]{500, 486, y2, y3}) { cs.moveTo(50, y); cs.lineTo(545, y); }
+            for (float x : new float[]{50, 215, 380, 545}) { cs.moveTo(x, 500); cs.lineTo(x, y3); }
             cs.stroke();
-            texto(cs, 55, 490, 8, "Elaborado por: Mgs. Ana Pérez");
-            texto(cs, 220, 490, 8, "Revisado por: Mgs. Luis Mora");
-            texto(cs, 385, 490, 8, "Aprobado por: Mgs. Rosa Díaz");
-        }));
+            String[] rotulos = {"Elaborado por: Mgs. Ana Pérez", "Revisado por: Mgs. Luis Mora", "Aprobado por: Mgs. Rosa Díaz"};
+            float[] celdas = {50, 215, 380};
+            for (int i = 0; i < 3; i++) {
+                float ancho = HELV.getStringWidth(rotulos[i]) / 1000 * 8;
+                texto(cs, centrados ? celdas[i] + (165 - ancho) / 2 : celdas[i] + 5, 490, 8, rotulos[i]);
+            }
+        };
+    }
+
+    @Test
+    void celda_baja_achica_el_sello_dentro_de_la_celda() throws Exception {
+        Analisis a = analizar(documento(tablaDeFirmas(28, false)));
+        assertEquals(3, a.candidatos().size(), a.toString());
+        for (Candidato c : a.candidatos()) {
+            assertNotEquals("NO_CABE", c.calidad(), c.toString());
+            assertTrue(c.escala() < 0.5, "Reducido para entrar en 28 pt: " + c.escala());
+            Rect s = r(c.sello());
+            assertTrue(s.y0() >= 458 && s.y1() <= 486, "Dentro de la fila vacía: " + s);
+        }
+        // Rótulos alineados a la izquierda de su celda: el sello también
+        Candidato primero = a.candidatos().get(0);
+        assertEquals(DetectorFirmas.Alineacion.INICIO, primero.alineacion());
+        assertEquals(55, primero.sello().left(), 2);
+    }
+
+    @Test
+    void celda_con_rotulo_centrado_centra_el_sello() throws Exception {
+        Analisis a = analizar(documento(tablaDeFirmas(70, true)));
+        assertEquals(3, a.candidatos().size(), a.toString());
+        float[] centros = {132.5f, 297.5f, 462.5f};
+        for (int i = 0; i < 3; i++) {
+            Candidato c = a.candidatos().get(i);
+            assertEquals(DetectorFirmas.Alineacion.CENTRADO, c.alineacion(), c.toString());
+            assertEquals(centros[i], r(c.sello()).cx(), 2, "Centrado en su celda: " + c);
+            assertEquals("BIEN", c.calidad());
+        }
+    }
+
+    @Test
+    void celda_demasiado_baja_avisa_que_no_cabe_sin_salir_de_la_tabla() throws Exception {
+        Analisis a = analizar(documento(tablaDeFirmas(18, false)));
         assertEquals(3, a.candidatos().size(), a.toString());
         for (Candidato c : a.candidatos()) {
             assertEquals("NO_CABE", c.calidad(), c.toString());
-            assertTrue(r(c.sello()).y0() > 400, "No se va debajo de la tabla: " + c);
+            assertTrue(r(c.sello()).y0() > 430, "No se va debajo de la tabla: " + c);
         }
         assertNull(a.recomendado());
+    }
+
+    @Test
+    void linea_con_nombre_centrado_lleva_el_sello_centrado() throws Exception {
+        Analisis a = analizar(documento(cs -> {
+            linea(cs, 200, 400, 300);
+            float w = HELV.getStringWidth("Ing. Juan Pérez") / 1000 * 10;
+            texto(cs, 300 - w / 2, 285, 10, "Ing. Juan Pérez");
+        }));
+        Candidato c = a.candidatos().get(0);
+        assertEquals(DetectorFirmas.Alineacion.CENTRADO, c.alineacion());
+        assertEquals(300, r(c.sello()).cx(), 2);
+    }
+
+    @Test
+    void linea_con_nombre_a_la_izquierda_lleva_el_sello_al_inicio() throws Exception {
+        Analisis a = analizar(documento(cs -> {
+            linea(cs, 72, 300, 300);
+            texto(cs, 72, 285, 10, "Charlie Alexander Cárdenas Toledo");
+            texto(cs, 72, 272, 10, "Representante legal");
+        }));
+        Candidato c = a.candidatos().get(0);
+        assertEquals(DetectorFirmas.Alineacion.INICIO, c.alineacion());
+        assertEquals(72, c.sello().left(), 1);
+    }
+
+    @Test
+    void cierre_centrado_lleva_el_sello_centrado() throws Exception {
+        Analisis a = analizar(documento(cs -> {
+            texto(cs, 72, 600, 11, "Texto del documento alineado al margen izquierdo de la página, de lado a lado.....");
+            for (String[] l : new String[][]{{"Atentamente,", "400"}, {"Ana Lucía Torres", "320"}, {"Directora", "306"}}) {
+                float w = HELV.getStringWidth(l[0]) / 1000 * 11;
+                texto(cs, 297.6f - w / 2, Float.parseFloat(l[1]), 11, l[0]);
+            }
+        }));
+        Candidato c = a.candidatos().stream().filter(x -> x.motivo().contains("Atentamente")).findFirst().orElseThrow();
+        assertEquals(DetectorFirmas.Alineacion.CENTRADO, c.alineacion(), c.toString());
+        assertEquals(297.6, r(c.sello()).cx(), 3);
+    }
+
+    @Test
+    void espacio_corto_achica_el_sello_en_su_lugar_en_vez_de_correrlo() throws Exception {
+        Analisis a = analizar(documento(cs -> {
+            linea(cs, 200, 400, 300);
+            float w = HELV.getStringWidth("María López") / 1000 * 10;
+            texto(cs, 300 - w / 2, 285, 10, "María López");
+            texto(cs, 200, 330, 10, "Texto corto");   // ocupa la izquierda encima de la línea
+        }));
+        Candidato c = a.candidatos().stream().filter(x -> x.tipo() == Tipo.LINEA).findFirst().orElseThrow();
+        assertEquals(300, r(c.sello()).cx(), 6, "Sigue centrado sobre la línea: " + c);
+        assertEquals(DetectorFirmas.Alineacion.CENTRADO, c.alineacion());
+        assertEquals(302, c.sello().bottom(), 6, "Sigue apoyado en la línea: " + c);
+        assertTrue(c.escala() < 1.0, "Se achica en vez de correrse: " + c.escala());
+    }
+
+    @Test
+    void calidad_segun_escala() {
+        assertEquals("BIEN", DetectorFirmas.calidad(0.75));
+        assertEquals("QR_PEQUENO", DetectorFirmas.calidad(0.5));
+        assertEquals("QR_MUY_PEQUENO", DetectorFirmas.calidad(0.45));
     }
 }

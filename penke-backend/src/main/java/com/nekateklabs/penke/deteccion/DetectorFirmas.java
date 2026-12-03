@@ -45,13 +45,22 @@ public final class DetectorFirmas {
     }
 
     /**
+     * Cómo se apoya el sello en su lugar. CENTRADO: en el medio del espacio
+     * (línea con el nombre centrado debajo, celda o recuadro, bloque centrado).
+     * INICIO: alineado al comienzo de la firma (línea o bloque alineados a la
+     * izquierda, como una carta, o una raya "Firma: ____").
+     */
+    public enum Alineacion { CENTRADO, INICIO }
+
+    /**
      * Un lugar posible para firmar. {@code sello} es donde quedaría el sello a
      * {@code escala}; {@code espacioLibre}, el hueco libre alrededor.
-     * {@code calidad}: BIEN (escala ≥ 0.75), QR_PEQUENO (el QR impreso puede
-     * costar leerse) o NO_CABE (solo en campos de firma demasiado chicos).
+     * {@code calidad}: BIEN (escala ≥ 0.75), QR_PEQUENO (0.5–0.75: el QR impreso
+     * puede costar leerse), QR_MUY_PEQUENO (0.4–0.5: se lee impreso con buena
+     * calidad o acercando el PDF) o NO_CABE (ni al mínimo entra sin tapar texto).
      */
     public record Candidato(int id, int pagina, Tipo tipo, String motivo, double confianza,
-                            double escala, String calidad, Caja sello, Caja espacioLibre) {}
+                            double escala, String calidad, Alineacion alineacion, Caja sello, Caja espacioLibre) {}
 
     public record Pagina(int numero, float ancho, float alto, int rotacion, boolean escaneada) {}
 
@@ -161,11 +170,13 @@ public final class DetectorFirmas {
         Rect sello = Rect.conTamano(campo.cx() - w / 2, campo.cy() - h / 2, w, h);
         return new Candidato(0, pagina, Tipo.CAMPO_FIRMA,
             "Campo de firma" + (nombre != null && !nombre.isBlank() ? " «" + nombre + "»" : ""),
-            cabe ? 0.98 : 0.6, redondear(escala), cabe ? calidad(escala) : "NO_CABE", Caja.de(sello), Caja.de(campo));
+            cabe ? 0.98 : 0.6, redondear(escala), cabe ? calidad(escala) : "NO_CABE", Alineacion.CENTRADO,
+            Caja.de(sello), Caja.de(campo));
     }
 
-    private static String calidad(double escala) {
-        return escala >= 0.75 - 1e-9 ? "BIEN" : "QR_PEQUENO";
+    static String calidad(double escala) {
+        if (escala >= 0.75 - 1e-9) return "BIEN";
+        return escala >= 0.5 - 1e-9 ? "QR_PEQUENO" : "QR_MUY_PEQUENO";
     }
 
     private static double redondear(double s) {
@@ -215,7 +226,7 @@ public final class DetectorFirmas {
         int id = 1;
         for (Candidato c : orden) {
             out.add(new Candidato(id++, c.pagina(), c.tipo(), c.motivo(), c.confianza(), c.escala(),
-                c.calidad(), c.sello(), c.espacioLibre()));
+                c.calidad(), c.alineacion(), c.sello(), c.espacioLibre()));
         }
         return out;
     }
@@ -392,12 +403,22 @@ public final class DetectorFirmas {
                 if (cubierta(l, 12) >= 0.3f && !rotuloDeFirma) continue;
                 double confianza = 0.55 + (clave ? 0.3 : 0) + (!debajo.isEmpty() ? 0.1 : 0);
 
-                // El sello va sobre la línea; si no cabe (renglones muy juntos), a su derecha
-                Ajuste a = ajustar(s -> centradoSobre(l.cx(), l.y1() + AIRE, s), rango(-60, 60, 4), rango(0, 40, 2), limite);
+                // Centrado o al inicio de la línea según cómo esté escrito el nombre debajo;
+                // "Firma: ____" empieza donde empieza la raya
+                Alineacion al = firmaAlLado ? Alineacion.INICIO
+                    : alineacion(l, !debajo.isEmpty() ? debajo : encima != null ? List.of(encima) : List.of(), Alineacion.CENTRADO);
+                DoubleFunction<Rect> sobreLinea = al == Alineacion.CENTRADO
+                    ? s -> centradoSobre(l.cx(), l.y1() + AIRE, s)
+                    : s -> alineadoSobre(l.x0(), l.y1() + AIRE, s);
+
+                // El sello va sobre la línea, reducido si hace falta; solo si ni al mínimo
+                // entra (renglones muy juntos) se pasa a la derecha de la línea
+                Ajuste a = ajustar(sobreLinea, rango(-60, 60, 4), rango(0, 40, 2), limite);
                 boolean alLado = false;
                 if (a == null) {
                     a = ajustar(s -> aLaDerecha(l.x1() + AIRE * 2, l.cy(), s), rango(0, 120, 4), rango(-20, 30, 2), limite);
                     alLado = a != null;
+                    al = Alineacion.INICIO;
                 }
                 if (a == null && !rotuloDeFirma) continue;
 
@@ -413,14 +434,14 @@ public final class DetectorFirmas {
                 if (encima != null && debajo.isEmpty()) motivo.append(" bajo «").append(encima.texto()).append("»");
                 if (a == null) {
                     // Hay una línea de firma clara pero el sello no entra sin tapar texto
-                    Rect sello = dentro(centradoSobre(l.cx(), l.y1() + AIRE, StampGeometry.MIN_SCALE), limite);
+                    Rect sello = dentro(sobreLinea.apply(StampGeometry.MIN_SCALE), limite);
                     motivo.append(": no hay espacio libre para el sello");
                     out.add(new Candidato(0, numero, Tipo.LINEA, recortar(motivo.toString()), redondear(confianza * 0.5),
-                        StampGeometry.MIN_SCALE, "NO_CABE", Caja.de(sello), Caja.de(sello)));
+                        StampGeometry.MIN_SCALE, "NO_CABE", al, Caja.de(sello), Caja.de(sello)));
                     continue;
                 }
                 if (alLado) motivo.append(" (a la derecha, encima no hay espacio)");
-                out.add(candidato(Tipo.LINEA, recortar(motivo.toString()), Math.min(confianza, 0.95), a));
+                out.add(candidato(Tipo.LINEA, recortar(motivo.toString()), Math.min(confianza, 0.95), a, al));
             }
             return out;
         }
@@ -493,18 +514,30 @@ public final class DetectorFirmas {
                 else if (FIRMA_CON_DOS_PUNTOS.matcher(s.norm()).matches()) { lados.add(Lado.DERECHA); lados.add(Lado.ARRIBA); }
                 else lados.add(Lado.ARRIBA);
 
+                // El sello sigue la alineación del bloque: centrado si el rótulo está centrado
+                // (en su celda o en la página), al inicio del rótulo si el texto va a la izquierda
+                Rect celda = celdaDe(c);
+                Alineacion al = alineacionDeRotulo(s, celda);
+                float centro = celda != null && al == Alineacion.CENTRADO ? celda.cx() : c.cx();
+                DoubleFunction<Rect> arriba = al == Alineacion.CENTRADO
+                    ? e -> centradoSobre(centro, c.y1() + AIRE, e) : e -> alineadoSobre(c.x0(), c.y1() + AIRE, e);
+                DoubleFunction<Rect> abajo = al == Alineacion.CENTRADO
+                    ? e -> centradoBajo(centro, c.y0() - AIRE, e) : e -> alineadoBajo(c.x0(), c.y0() - AIRE, e);
+
+                // En una tabla el sello no sale de la columna de su rótulo
+                Rect zona = celda != null ? celda : limite;
                 Ajuste mejor = null;
+                Alineacion alMejor = al;
                 for (Lado lado : lados) {
                     Ajuste a = switch (lado) {
-                        // Los rótulos suelen ir alineados a la izquierda: hay más margen hacia la derecha
-                        // Los rótulos y cierres de carta van alineados a la izquierda: el sello también
-                        case ARRIBA -> ajustar(e -> alineadoSobre(c.x0(), c.y1() + AIRE, e), rango(-40, 120, 4), rango(0, 30, 2), limite);
-                        case ABAJO -> ajustar(e -> alineadoBajo(c.x0(), c.y0() - AIRE, e), rango(-40, 120, 4), rango(-45, 0, 2), limite);
-                        case DERECHA -> ajustar(e -> aLaDerecha(c.x1() + AIRE * 2, c.cy(), e), rango(0, 80, 4), rango(-12, 12, 2), limite);
+                        case ARRIBA -> ajustar(arriba, rango(-40, 120, 4), rango(0, 30, 2), zona);
+                        case ABAJO -> ajustar(abajo, rango(-40, 120, 4), rango(-45, 0, 2), zona);
+                        case DERECHA -> ajustar(e -> aLaDerecha(c.x1() + AIRE * 2, c.cy(), e), rango(0, 80, 4), rango(-12, 12, 2), zona);
                     };
-                    // El lado preferido gana si cabe bien; si no, el que admita el sello más grande
-                    if (a != null && a.escala() >= 0.75 - 1e-9) { mejor = a; break; }
-                    if (a != null && (mejor == null || a.escala() > mejor.escala() + 1e-9)) mejor = a;
+                    if (a != null && lado == Lado.DERECHA) alMejor = Alineacion.INICIO;
+                    else if (a != null) alMejor = al;
+                    // El lado preferido gana si el sello entra, aunque sea reducido
+                    if (a != null) { mejor = a; break; }
                 }
                 Lado preferido = lados.get(0);
                 Rect zonaPreferida = preferido == Lado.ABAJO ? new Rect(c.x0() - 40, c.y0() - 90, c.x1() + 40, c.y0())
@@ -517,23 +550,24 @@ public final class DetectorFirmas {
                 if (mejor == null && preferido == Lado.ABAJO && !enTabla(c)) {
                     // Cierre de carta sin hueco ("Atentamente," y el nombre debajo): el hueco libre más
                     // cercano al bloque de firma, al lado del nombre o debajo de los datos de contacto
-                    mejor = ajustar(e -> alineadoBajo(c.x0(), c.y0() - AIRE, e), rango(-40, 300, 4), rango(-160, 0, 4), limite);
+                    mejor = ajustar(abajo, rango(-40, 300, 4), rango(-160, 0, 4), limite);
                     motivo = "Cerca de «" + s.texto() + "» (no hay hueco justo debajo)";
                     confianza = 0.5;
                 }
                 if (mejor == null) {
                     // Rótulo claro (p. ej. una celda «Elaborado por» de una tabla) donde el sello no entra
                     Rect sello = dentro(switch (preferido) {
-                        case ABAJO -> alineadoBajo(c.x0(), c.y0() - AIRE, StampGeometry.MIN_SCALE);
-                        case ARRIBA -> alineadoSobre(c.x0(), c.y1() + AIRE, StampGeometry.MIN_SCALE);
+                        case ABAJO -> abajo.apply(StampGeometry.MIN_SCALE);
+                        case ARRIBA -> arriba.apply(StampGeometry.MIN_SCALE);
                         case DERECHA -> aLaDerecha(c.x1() + AIRE * 2, c.cy(), StampGeometry.MIN_SCALE);
                     }, limite);
                     out.add(new Candidato(0, numero, Tipo.ETIQUETA,
                         recortar(motivo + ": no hay espacio libre para el sello"), 0.3,
-                        StampGeometry.MIN_SCALE, "NO_CABE", Caja.de(sello), Caja.de(sello)));
+                        StampGeometry.MIN_SCALE, "NO_CABE", preferido == Lado.DERECHA ? Alineacion.INICIO : al,
+                        Caja.de(sello), Caja.de(sello)));
                     continue;
                 }
-                out.add(candidato(Tipo.ETIQUETA, recortar(motivo), confianza, mejor));
+                out.add(candidato(Tipo.ETIQUETA, recortar(motivo), confianza, mejor, alMejor));
             }
             return out;
         }
@@ -571,7 +605,7 @@ public final class DetectorFirmas {
                 if (a == null) continue;
                 usados.addAll(dentro);
                 String motivo = clave ? "Recuadro de «" + dentro.get(0).texto() + "»" : "Recuadro vacío";
-                out.add(candidato(Tipo.RECUADRO, recortar(motivo), clave ? 0.8 : 0.45, a));
+                out.add(candidato(Tipo.RECUADRO, recortar(motivo), clave ? 0.8 : 0.45, a, Alineacion.CENTRADO));
             }
             return out;
         }
@@ -580,12 +614,23 @@ public final class DetectorFirmas {
 
         private record Ajuste(Rect sello, double escala, Rect libre) {}
 
+        /** Corrimiento que no despega el sello de su lugar (ni de lado ni de su línea). */
+        static final int EN_SU_LUGAR = 6;
+
         /**
          * Prueba escalas de mayor a menor y, para cada una, posiciones cerca de la
-         * ideal; se queda con la escala más grande que cabe y, dentro de ella, la
-         * posición más cercana a la ideal.
+         * ideal. Primero en su lugar (corrimientos de hasta {@link #EN_SU_LUGAR}
+         * puntos): si el espacio es corto el sello se achica ahí, hasta el mínimo.
+         * Solo si ni así entra, se permite correrlo dentro de {@code dxs} × {@code dys}.
          */
         private Ajuste ajustar(DoubleFunction<Rect> ideal, int[] dxs, int[] dys, Rect zona) {
+            int[] dxCerca = java.util.Arrays.stream(dxs).filter(d -> Math.abs(d) <= EN_SU_LUGAR).toArray();
+            int[] dyCerca = java.util.Arrays.stream(dys).filter(d -> Math.abs(d) <= EN_SU_LUGAR).toArray();
+            Ajuste a = dxCerca.length > 0 && dyCerca.length > 0 ? ajustarCon(ideal, dxCerca, dyCerca, zona) : null;
+            return a != null ? a : ajustarCon(ideal, dxs, dys, zona);
+        }
+
+        private Ajuste ajustarCon(DoubleFunction<Rect> ideal, int[] dxs, int[] dys, Rect zona) {
             // Solo los obstáculos que pueden tocar alguna posición probada
             Rect busqueda = ideal.apply(tope).union(ideal.apply(StampGeometry.MIN_SCALE))
                 .inset(-Math.max(abs(dxs), abs(dys)) - 4);
@@ -639,9 +684,97 @@ public final class DetectorFirmas {
             return r;
         }
 
-        private Candidato candidato(Tipo tipo, String motivo, double confianza, Ajuste a) {
+        private Candidato candidato(Tipo tipo, String motivo, double confianza, Ajuste a, Alineacion al) {
             return new Candidato(0, numero, tipo, motivo, redondear(confianza), a.escala(), calidad(a.escala()),
-                Caja.de(a.sello()), Caja.de(a.libre()));
+                al, Caja.de(a.sello()), Caja.de(a.libre()));
+        }
+
+        // ---- Alineación ----
+
+        /**
+         * Compara el texto del bloque con el ancla (la línea): si el texto está
+         * centrado respecto a ella, CENTRADO; si empieza donde empieza la línea,
+         * INICIO. Sin texto, el valor por defecto.
+         */
+        static Alineacion alineacion(Rect ancla, List<Segmento> bloque, Alineacion porDefecto) {
+            if (bloque.isEmpty()) return porDefecto;
+            float tol = Math.max(4f, 0.05f * ancla.w());
+            boolean inicio = bloque.stream().allMatch(s -> Math.abs(s.caja().x0() - ancla.x0()) <= tol);
+            boolean centro = bloque.stream().allMatch(s -> Math.abs(s.caja().cx() - ancla.cx()) <= tol);
+            if (centro) return Alineacion.CENTRADO;          // también si el texto es tan ancho como la línea
+            if (inicio) return Alineacion.INICIO;
+            double dInicio = bloque.stream().mapToDouble(s -> Math.abs(s.caja().x0() - ancla.x0())).average().orElse(0);
+            double dCentro = bloque.stream().mapToDouble(s -> Math.abs(s.caja().cx() - ancla.cx())).average().orElse(0);
+            return dCentro < dInicio ? Alineacion.CENTRADO : Alineacion.INICIO;
+        }
+
+        /**
+         * Alineación de un rótulo: en una celda, centrado si el rótulo está centrado
+         * en ella; fuera de tablas, según el bloque de texto al que pertenece
+         * (renglones vecinos de la misma columna) o, si está solo, según los
+         * márgenes del texto de la página.
+         */
+        private Alineacion alineacionDeRotulo(Segmento s, Rect celda) {
+            Rect c = s.caja();
+            if (celda != null) {
+                float tol = Math.max(4f, 0.05f * celda.w());
+                return Math.abs(c.cx() - celda.cx()) <= tol && Math.abs(c.x0() - celda.x0()) > tol
+                    ? Alineacion.CENTRADO : Alineacion.INICIO;
+            }
+            // El bloque: renglones pegados y, además, el más cercano arriba y abajo aunque haya
+            // un hueco (en un cierre, el hueco entre "Atentamente" y el nombre es el de la firma)
+            List<Segmento> bloque = new ArrayList<>(bloqueDe(s));
+            for (int dir : new int[]{-1, 1}) {
+                segmentos.stream()
+                    .filter(o -> !bloque.contains(o) && o.caja().solapeX(c) > 0)
+                    .filter(o -> dir < 0 ? o.caja().y1() <= c.y0() && c.y0() - o.caja().y1() <= 100
+                                         : o.caja().y0() >= c.y1() && o.caja().y0() - c.y1() <= 100)
+                    .min(Comparator.comparingDouble(o -> dir < 0 ? c.y0() - o.caja().y1() : o.caja().y0() - c.y1()))
+                    .ifPresent(bloque::add);
+            }
+            if (bloque.size() >= 2) {
+                boolean inicio = bloque.stream().allMatch(b -> Math.abs(b.caja().x0() - c.x0()) <= 3);
+                boolean centro = bloque.stream().allMatch(b -> Math.abs(b.caja().cx() - c.cx()) <= 4);
+                if (centro && !inicio) return Alineacion.CENTRADO;
+                if (inicio) return Alineacion.INICIO;
+            }
+            // Rótulo suelto: al margen izquierdo del texto → inicio; en el centro de la columna → centrado
+            float izq = (float) segmentos.stream().mapToDouble(x -> x.caja().x0()).min().orElse(c.x0());
+            float der = (float) segmentos.stream().mapToDouble(x -> x.caja().x1()).max().orElse(c.x1());
+            if (Math.abs(c.x0() - izq) <= 6) return Alineacion.INICIO;
+            boolean centrado = Math.abs(c.cx() - (izq + der) / 2) <= 10 || Math.abs(c.cx() - pagina.cx()) <= 10;
+            return centrado ? Alineacion.CENTRADO : Alineacion.INICIO;
+        }
+
+        /** Renglones de la misma columna pegados al segmento (arriba y abajo), incluido él. */
+        private List<Segmento> bloqueDe(Segmento s) {
+            List<Segmento> bloque = new ArrayList<>(List.of(s));
+            float alto = s.caja().h();
+            boolean crecio = true;
+            while (crecio) {
+                crecio = false;
+                for (Segmento o : segmentos) {
+                    if (bloque.contains(o)) continue;
+                    boolean vecino = bloque.stream().anyMatch(b -> b.caja().solapeX(o.caja()) > 0
+                        && (Math.abs(o.caja().y1() - b.caja().y0()) <= 2.5f * alto
+                            || Math.abs(b.caja().y1() - o.caja().y0()) <= 2.5f * alto));
+                    if (vecino) { bloque.add(o); crecio = true; }
+                }
+                if (bloque.size() > 8) break;
+            }
+            return bloque;
+        }
+
+        /** La celda de tabla que contiene el rectángulo (entre los bordes verticales más cercanos), o null. */
+        private Rect celdaDe(Rect c) {
+            Rect izq = null, der = null;
+            for (Rect v : ex.verticales) {
+                if (v.y0() > c.cy() || v.y1() < c.cy()) continue;
+                if (v.x1() <= c.x0() + 2 && (izq == null || v.x1() > izq.x1())) izq = v;
+                if (v.x0() >= c.x1() - 2 && (der == null || v.x0() < der.x0())) der = v;
+            }
+            if (izq == null || der == null || der.x0() - izq.x1() > 400) return null;
+            return new Rect(izq.x1(), Math.max(izq.y0(), der.y0()), der.x0(), Math.min(izq.y1(), der.y1()));
         }
 
         private static Rect centradoSobre(float cx, float bottom, double s) {

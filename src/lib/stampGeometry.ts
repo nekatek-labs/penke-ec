@@ -7,7 +7,7 @@ export const DEFAULT_STAMP_W_PT = 170;
 export const DEFAULT_STAMP_H_PT = 56;
 
 /** Escala proporcional permitida (igual que StampGeometry en el backend). */
-export const STAMP_MIN_SCALE = 0.55;
+export const STAMP_MIN_SCALE = 0.4;
 export const STAMP_MAX_SCALE = 2.0;
 /** Por debajo de esta escala el QR impreso puede costar leerlo. */
 export const STAMP_QR_WARN_SCALE = 0.75;

@@ -64,7 +64,7 @@ export interface FirmarRequest {
   stampLeft?: number;
   /** Borde inferior del sello en coords PDF (lower-left). El backend convierte al anclaje de FirmaEC. */
   stampBottom?: number;
-  /** Escala proporcional del sello (0.55–2); 1 = 170 × 56 pt. */
+  /** Escala proporcional del sello (0.4–2); 1 = 170 × 56 pt. */
   stampScale?: number;
   /** Varias firmas visibles: el documento se firma una vez por sello. Si viene, reemplaza a pagina/stamp*. */
   sellos?: { pagina: number; stampLeft: number; stampBottom: number; stampScale: number }[];

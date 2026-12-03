@@ -37,7 +37,7 @@ import java.util.List;
  * elija dónde firmar. En cada lugar que cabe se pinta el sello real de Penké
  * (con un nombre de ejemplo si aún no se conoce el certificado), al tamaño con
  * el que quedaría; encima, el número del candidato y un borde de color:
- * verde si cabe bien, ámbar si el QR quedaría pequeño, rojo punteado si no cabe.
+ * verde si cabe bien, ámbar si el sello se redujo y el QR queda pequeño, rojo punteado si no cabe.
  */
 public final class VistaPrevia {
 
@@ -129,7 +129,7 @@ public final class VistaPrevia {
 
             for (Marca m : marcas) {
                 Color color = m.destacada() ? RECOMENDADO
-                    : switch (m.calidad()) { case "BIEN" -> BIEN; case "QR_PEQUENO" -> PEQUENO; default -> NO_CABE; };
+                    : switch (m.calidad()) { case "BIEN" -> BIEN; case "QR_PEQUENO", "QR_MUY_PEQUENO" -> PEQUENO; default -> NO_CABE; };
                 Rectangle r = enImagen(t, m.sello());
                 g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 28));
                 g.fill(r);

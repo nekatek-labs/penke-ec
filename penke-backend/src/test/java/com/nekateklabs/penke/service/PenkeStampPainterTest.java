@@ -170,7 +170,14 @@ class PenkeStampPainterTest {
         assertEquals(StampGeometry.MAX_SCALE, StampGeometry.clampScale(9));
         assertEquals(1.0, StampGeometry.clampScale(Double.NaN));
         assertEquals(1.0, StampGeometry.clampScale(-2));
-        assertEquals(170 * StampGeometry.MIN_SCALE, StampGeometry.width(0.5), 0.01, "0.5 se sube a MIN_SCALE");
+        assertEquals(170 * StampGeometry.MIN_SCALE, StampGeometry.width(0.3), 0.01, "0.3 se sube a MIN_SCALE");
+    }
+
+    @Test
+    void qr_a_escala_minima_se_lee_impreso() throws Exception {
+        // Un sello reducido al mínimo (QR de ~7 mm) debe seguir leyéndose impreso a 300 dpi
+        String url = "https://penke.nekateklabs.com/v/AbCdEfGhIjKlMnOpQrStUv";
+        assertEquals(url, leerQr(url, 300, StampGeometry.MIN_SCALE));
     }
 
     @Test
