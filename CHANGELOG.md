@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.14] — 2026-12-03
+
+### Firma desde tu IA
+- Nueva sección "Conectar con tu IA": conecta Penké con Claude Desktop, Claude Code, Codex o Cursor en un clic. Luego pídele a tu IA que firme un PDF.
+- La IA busca dónde va la firma, te muestra la página con los lugares numerados y te pregunta cuál usar. Si el espacio es pequeño, achica el sello en su sitio, centrado o alineado con el texto.
+- Para firmar, Penké abre su propia ventana: eliges el certificado (.p12 o token), escribes la contraseña y confirmas. La IA nunca ve tu contraseña ni tu certificado.
+- El PDF firmado queda en la carpeta "Penké Firmas", junto al original.
+- Para quien solo quiere usarlo desde la IA, hay un paquete MCP suelto para Windows en penke.nekateklabs.com, sin instalar la app.
+- ChatGPT no puede conectarse porque solo acepta conectores en internet. Si usas OpenAI, conecta Codex.
+
+### Sello
+- El sello ya no lleva borde: queda más limpio sobre la línea de firma.
+- La firma se puede achicar hasta el 40 % cuando el espacio es pequeño, y el QR se sigue leyendo impreso.
+
+### Visor
+- El visor de PDF ocupa toda la ventana.
 ## [1.0.13] — 2026-09-30
 
 ### Motor de firma propio
