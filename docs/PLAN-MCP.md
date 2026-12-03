@@ -13,7 +13,7 @@ Todo el motor está en `penke-backend` (Java 17, PDFBox 3 + BouncyCastle):
 | Pieza | Uso en el MCP |
 |---|---|
 | `PenkeSigner` + `CmsSignatureSigner` | Firma PAdES incremental, varios sellos por documento |
-| `PenkeStampPainter` + `StampGeometry` | Sello 170×56 pt con QR; escala 0.55–2.0 |
+| `PenkeStampPainter` + `StampGeometry` | Sello 170×56 pt con QR, sin borde; escala 0.40–2.0 |
 | `KeyStores` | `.p12/.pfx` y almacén de Windows (tokens USB) |
 | `CertValidator` | Validación contra entidades acreditadas + OCSP/CRL |
 | `VerificationRegistry` | QR verificable en `penke.nekateklabs.com/v/<id>` |
@@ -21,8 +21,10 @@ Todo el motor está en `penke-backend` (Java 17, PDFBox 3 + BouncyCastle):
 | Runtime jlink (`scripts/build-runtime.mjs`) | Ya incluye `java.desktop` para la ventana Swing |
 
 **Decisión:** el MCP se escribe en Java, como un segundo punto de entrada
-(`com.nekateklabs.penke.mcp.McpMain`) del mismo módulo, con el SDK oficial
-`io.modelcontextprotocol.sdk:mcp` sobre stdio. Así no se duplica el motor ni se
+(`com.nekateklabs.penke.mcp.McpMain`) del mismo módulo, sobre stdio. En vez del SDK
+oficial se implementa el protocolo (JSON-RPC por líneas: initialize, ping, tools,
+prompts, progreso y cancelación) con Jackson, que el módulo ya trae: cero
+dependencias nuevas y un runtime jlink igual de pequeño. Así no se duplica el motor ni se
 mantiene otro lenguaje. La lógica de firma que hoy vive en `FirmarRoute` se
 extrae a un servicio (`FirmaService`) que usan tanto la ruta HTTP como el MCP.
 
@@ -71,13 +73,16 @@ escala = min(ancho_libre / 170, alto_libre / 56)  // se limita a 2.0
 ```
 
 - `escala ≥ 0.75` → cabe bien.
-- `0.55 ≤ escala < 0.75` → cabe, con aviso de que el QR impreso puede costar
-  leerse.
-- `< 0.55` → no cabe; se propone el espacio libre más cercano o la persona
+- `0.50 ≤ escala < 0.75` → QR_PEQUENO: cabe, con aviso de que el QR impreso puede
+  costar leerse.
+- `0.40 ≤ escala < 0.50` → QR_MUY_PEQUENO: QR de ~7 mm, se lee impreso a 300 dpi.
+- `< 0.40` → no cabe; se propone el espacio libre más cercano o la persona
   elige una posición manual.
 
-El sello se centra horizontalmente sobre la línea/etiqueta y se apoya justo
-encima de ella.
+El sello se apoya justo encima de la línea/etiqueta, **centrado** si el nombre o
+el rótulo está centrado (o en una celda) y **al inicio** si el texto va alineado a
+la izquierda (cartas, «Firma: ____»). Si el espacio es corto, el sello se achica
+en su lugar hasta 0.40 antes de correrlo; en una tabla no sale de su columna.
 
 **Ranking:** campo de firma > etiqueta + línea > línea sola > recuadro >
 etiqueta sola; desempate por página (las últimas primero) y por tamaño.
@@ -137,3 +142,24 @@ etiqueta sola; desempate por página (las últimas primero) y por tamaño.
   visor; incluir casos de prueba.
 - **PDF ya firmado**: se firma de forma incremental (no rompe firmas previas);
   el detector excluye los espacios ya ocupados por otras firmas.
+
+## Estado
+
+- Fases 1–3 hechas: `FirmaService`, `DetectorFirmas` y `VistaPrevia`.
+- Fase 4 hecha: `McpServer` (protocolo), `Herramientas` (las 5 herramientas),
+  `Prompts` (`firmar_documento` e instrucciones), `CertificadosRecordados`
+  (solo ruta y datos públicos, nunca la contraseña) y una primera
+  `VentanaConfirmacion` Swing. Pruebas de punta a punta en `McpServerTest`.
+- Fase 5 pendiente: pulir la ventana (miniatura de la página con el sello,
+  ícono, textos), y probar cancelación y errores con la persona real.
+
+## Probar ahora (antes del empaquetado)
+
+Compilar el backend (`mvn package` en `penke-backend`) y registrar el servidor:
+
+```
+claude mcp add penke -- "C:\Users\<usuario>\jdk17\bin\java.exe" -cp "<repo>\penke-backend\target\penke-backend.jar" com.nekateklabs.penke.mcp.McpMain
+```
+
+En Claude Desktop, el mismo comando en `mcpServers.penke` (`command` = java.exe,
+`args` = `["-cp", "<jar>", "com.nekateklabs.penke.mcp.McpMain"]`).

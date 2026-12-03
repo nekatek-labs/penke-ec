@@ -174,7 +174,7 @@ public final class DetectorFirmas {
             Caja.de(sello), Caja.de(campo));
     }
 
-    static String calidad(double escala) {
+    public static String calidad(double escala) {
         if (escala >= 0.75 - 1e-9) return "BIEN";
         return escala >= 0.5 - 1e-9 ? "QR_PEQUENO" : "QR_MUY_PEQUENO";
     }
