@@ -577,13 +577,18 @@ public final class VentanaConfirmacion implements Confirmador {
         }
     }
 
-    /** Símbolo de Penké (la P con el visto), dibujado en vectores. */
+    /** Símbolo de Penké: una huella de un solo trazo que termina en la línea de firma y un punto. */
     static final class Isotipo extends JComponent {
+        // Caja del símbolo en sus unidades de diseño (ver marketing/logo-2026)
+        private static final float X = 9.38f, Y = 12.20f, ANCHO = 112.74f, ALTO = 103.92f;
+        private static final float XC = 7.18f, YC = 10.00f, LADO_C = 122.42f;
+        static final Color MARCA = new Color(0x3D5AFE);
+        private static final Color TINTA_MARCA = new Color(0x141414);
         private final int alto;
 
         Isotipo(int alto) {
             this.alto = alto;
-            setPreferredSize(new Dimension(Math.round(alto * 340f / 445f), alto));
+            setPreferredSize(new Dimension(Math.round(alto * ANCHO / ALTO), alto));
         }
 
         @Override protected void paintComponent(Graphics g) {
@@ -592,45 +597,102 @@ public final class VentanaConfirmacion implements Confirmador {
             g2.dispose();
         }
 
+        /** La huella completa (6 surcos), en tinta con el punto azul. */
         static void pintar(Graphics2D g2, float x, float y, float alto) {
-            float k = alto / 445f;
+            float k = alto / ALTO;
             Graphics2D g = (Graphics2D) g2.create();
             g.translate(x, y);
             g.scale(k, k);
-            g.translate(-110, -30);
-            Path2D p = new Path2D.Float();
-            p.moveTo(142, 430);
-            p.lineTo(142, 128);
-            p.curveTo(142, 84, 172, 58, 222, 58);
-            p.lineTo(260, 58);
-            p.curveTo(348, 58, 402, 105, 402, 176);
-            p.curveTo(402, 248, 347, 294, 260, 294);
-            p.lineTo(142, 294);
-            p.lineTo(142, 430);
-            p.curveTo(190, 408, 232, 398, 272, 402);
-            p.curveTo(307, 406, 335, 421, 362, 447);
-            g.setColor(AZUL);
-            g.setStroke(new BasicStroke(48, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(p);
-            Path2D v = new Path2D.Float();
-            v.moveTo(318, 186);
-            v.lineTo(350, 218);
-            v.lineTo(418, 142);
-            g.setColor(VERDE);
-            g.setStroke(new BasicStroke(36, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(v);
+            g.translate(-X, -Y);
+            g.setColor(TINTA_MARCA);
+            g.setStroke(new BasicStroke(3.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(huella());
+            g.setColor(MARCA);
+            float r = 5.82f;
+            g.fill(new java.awt.geom.Ellipse2D.Float(114f - r, 108f - r, 2 * r, 2 * r));
             g.dispose();
         }
 
-        /** Ícono cuadrado para la barra de tareas: fondo tinta como el de la app. */
+        private static Path2D huella() {
+            Path2D p = new Path2D.Float();
+            p.moveTo(55.44f, 92.56f);
+            p.lineTo(49.46f, 68.59f);
+            p.curveTo(47.65f, 61.32f, 59.29f, 58.41f, 61.10f, 65.69f);
+            p.lineTo(67.08f, 89.66f);
+            p.curveTo(67.54f, 91.48f, 69.38f, 92.59f, 71.20f, 92.14f);
+            p.curveTo(73.03f, 91.68f, 74.14f, 89.83f, 73.68f, 88.01f);
+            p.lineTo(66.96f, 61.08f);
+            p.curveTo(63.09f, 45.55f, 38.25f, 51.75f, 42.12f, 67.27f);
+            p.lineTo(48.84f, 94.21f);
+            p.curveTo(49.29f, 96.03f, 48.18f, 97.88f, 46.36f, 98.33f);
+            p.curveTo(44.54f, 98.78f, 42.69f, 97.67f, 42.24f, 95.85f);
+            p.lineTo(34.78f, 65.95f);
+            p.curveTo(28.86f, 42.17f, 66.89f, 32.69f, 72.82f, 56.46f);
+            p.lineTo(80.28f, 86.37f);
+            p.curveTo(80.74f, 88.19f, 82.58f, 89.30f, 84.40f, 88.84f);
+            p.curveTo(86.22f, 88.38f, 87.33f, 86.54f, 86.87f, 84.72f);
+            p.lineTo(78.68f, 51.85f);
+            p.curveTo(70.69f, 19.83f, 19.46f, 32.60f, 27.45f, 64.62f);
+            p.lineTo(35.64f, 97.50f);
+            p.curveTo(36.09f, 99.32f, 34.98f, 101.17f, 33.16f, 101.62f);
+            p.curveTo(31.34f, 102.07f, 29.49f, 100.96f, 29.04f, 99.14f);
+            p.lineTo(20.11f, 63.30f);
+            p.curveTo(10.07f, 23.03f, 74.50f, 6.97f, 84.53f, 47.23f);
+            p.lineTo(93.47f, 83.08f);
+            p.curveTo(93.93f, 84.90f, 95.77f, 86.01f, 97.59f, 85.55f);
+            p.curveTo(99.42f, 85.10f, 100.53f, 83.25f, 100.07f, 81.43f);
+            p.lineTo(90.39f, 42.62f);
+            p.curveTo(78.30f, -5.89f, 0.67f, 13.46f, 12.77f, 61.97f);
+            p.lineTo(22.45f, 100.79f);
+            p.curveTo(24.45f, 108.00f, 28.45f, 108.00f, 38.45f, 108.00f);
+            p.lineTo(104.00f, 108.00f);
+            return p;
+        }
+
+        /** Versión de 4 surcos y trazo grueso, legible a 16–64 px. */
+        private static Path2D huellaChica() {
+            Path2D p = new Path2D.Float();
+            p.moveTo(53.50f, 93.04f);
+            p.lineTo(47.30f, 68.20f);
+            p.curveTo(44.88f, 58.50f, 60.41f, 54.63f, 62.83f, 64.33f);
+            p.lineTo(69.02f, 89.17f);
+            p.curveTo(69.73f, 92.03f, 72.63f, 93.77f, 75.48f, 93.05f);
+            p.curveTo(78.34f, 92.34f, 80.08f, 89.45f, 79.37f, 86.59f);
+            p.lineTo(72.02f, 57.10f);
+            p.curveTo(66.37f, 34.46f, 30.15f, 43.49f, 35.79f, 66.13f);
+            p.lineTo(43.15f, 95.62f);
+            p.curveTo(43.87f, 98.48f, 42.13f, 101.37f, 39.27f, 102.09f);
+            p.curveTo(36.41f, 102.81f, 33.52f, 101.07f, 32.80f, 98.21f);
+            p.lineTo(24.28f, 64.05f);
+            p.curveTo(15.41f, 28.47f, 72.33f, 14.28f, 81.20f, 49.86f);
+            p.lineTo(89.72f, 84.01f);
+            p.curveTo(90.43f, 86.87f, 93.33f, 88.61f, 96.19f, 87.89f);
+            p.curveTo(99.04f, 87.18f, 100.78f, 84.29f, 100.07f, 81.43f);
+            p.lineTo(90.39f, 42.62f);
+            p.curveTo(78.30f, -5.89f, 0.67f, 13.46f, 12.77f, 61.97f);
+            p.lineTo(22.45f, 100.79f);
+            p.curveTo(24.45f, 108.00f, 28.45f, 108.00f, 38.45f, 108.00f);
+            p.lineTo(104.00f, 108.00f);
+            return p;
+        }
+
+        /** Ícono cuadrado para la barra de tareas: fondo azul de la marca y la huella en blanco. */
         static BufferedImage imagen(int lado) {
             BufferedImage img = new BufferedImage(lado, lado, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = suave(img.getGraphics());
-            g.setColor(TINTA);
-            g.fill(new RoundRectangle2D.Float(0, 0, lado, lado, lado * 0.45f, lado * 0.45f));
-            float alto = lado * 0.7f;
-            float ancho = alto * 340f / 445f;
-            pintar(g, (lado - ancho) / 2f, (lado - alto) / 2f, alto);
+            g.setColor(MARCA);
+            float radio = lado * 0.225f * 2;
+            g.fill(new RoundRectangle2D.Float(0, 0, lado, lado, radio, radio));
+            float interior = lado * 0.72f;
+            float k = interior / LADO_C;
+            g.translate((lado - interior) / 2f, (lado - interior) / 2f);
+            g.scale(k, k);
+            g.translate(-XC, -YC);
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(huellaChica());
+            float r = 11.1f;
+            g.fill(new java.awt.geom.Ellipse2D.Float(114f - r, 108f - r, 2 * r, 2 * r));
             g.dispose();
             return img;
         }

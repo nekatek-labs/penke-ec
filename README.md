@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="./brand/master/penke-imagotipo.svg" alt="Penké" width="360" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./brand/master/penke-logo-blanco.svg" />
+    <img src="./brand/master/penke-logo.svg" alt="Penké" width="320" />
+  </picture>
 </p>
 
 <p align="center"><strong>Tu firma digital, auténtica.</strong></p>
@@ -148,15 +151,14 @@ Conserva `.tauri-updater.key` en un lugar seguro y no la compartas. Si se pierde
 
 ## Recursos de marca
 
-Los assets maestros de identidad están en [`brand/master/`](./brand/master/):
+El símbolo de Penké es una huella dibujada con una sola línea que termina en la línea de firma y un punto azul. Los archivos maestros están en [`brand/master/`](./brand/master/), y en [`brand/README.md`](./brand/README.md) están la paleta, los tamaños mínimos y cómo regenerar los íconos.
 
 | Archivo | Uso |
 |---|---|
-| `penke-isotipo.svg` | Símbolo para iconos, avatares e indicadores |
-| `penke-logotipo.svg` | Nombre tipográfico para encabezados y documentos |
-| `penke-imagotipo.svg` | Símbolo + nombre para uso principal |
-| `penke-imagotipo-descriptor.svg` | Imagotipo con descriptor institucional |
-| `penke-app-icon.svg/png` | Fuente maestra del icono de escritorio |
+| `penke-logo.svg` / `penke-logo-blanco.svg` | Símbolo + nombre, sobre fondo claro u oscuro |
+| `penke-simbolo.svg` / `penke-simbolo-blanco.svg` | Símbolo solo |
+| `penke-simbolo-32.svg` / `penke-simbolo-16.svg` | Símbolo simplificado para tamaños pequeños |
+| `penke-icono-app-1024.png` | Fuente de los íconos de la app |
 
 ## Aviso legal
 

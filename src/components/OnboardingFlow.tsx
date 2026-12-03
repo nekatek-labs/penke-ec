@@ -5,7 +5,8 @@ import {
   ShieldCheck, CheckCircle2, AlertCircle, Loader2,
   Search, Check, RefreshCw, User, Plus, X, FolderOpen,
 } from "lucide-react";
-import imagotipo from "../assets/penke-imagotipo.svg";
+import logo from "../assets/penke-logo.svg";
+import logoBlanco from "../assets/penke-logo-blanco.svg";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { DropZone } from "./DropZone";
@@ -335,7 +336,8 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
 
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}
           transition={{ type: "spring", stiffness: 200, delay: 0.08 }}>
-          <img src={imagotipo} alt="Penké" className="w-72 max-w-full mx-auto" />
+          <img src={logo} alt="Penké" className="w-60 max-w-full mx-auto dark:hidden" />
+          <img src={logoBlanco} alt="" aria-hidden className="w-60 max-w-full mx-auto hidden dark:block" />
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.18 }}>

@@ -1,61 +1,49 @@
-# Recursos de marca — Penké
+# Marca de Penké
 
-Este directorio contiene los assets maestros de la identidad de Penké.
+El símbolo es una huella de pulgar dibujada con una sola línea, sin levantar la pluma. Donde termina la huella empieza la línea de firma, y la firma cierra con un punto azul, como la tinta que queda al terminar de firmar.
 
-## Estructura
+## Archivos (`master/`)
 
-```
-brand/
-├── master/          ← SVGs y PNGs maestros (fuente de verdad)
-│   ├── penke-isotipo.svg              Símbolo solo
-│   ├── penke-isotipo.png
-│   ├── penke-logotipo.svg             Nombre tipográfico
-│   ├── penke-logotipo.png
-│   ├── penke-imagotipo.svg            Símbolo + nombre (uso principal)
-│   ├── penke-imagotipo.png
-│   ├── penke-imagotipo-descriptor.svg Imagotipo + "Firma digital para Ecuador"
-│   ├── penke-imagotipo-descriptor.png
-│   ├── penke-app-icon.svg             Icono de escritorio (fondo #0F172A)
-│   └── penke-app-icon.png             PNG fuente para `tauri icon`
-└── variants/        ← Variantes cromáticas (pendiente)
-```
+| Archivo | Uso |
+|---|---|
+| `penke-logo.svg` / `.png` | Símbolo + nombre, uso principal sobre fondo claro |
+| `penke-logo-blanco.svg` / `.png` | Símbolo + nombre sobre fondo oscuro (barra lateral de la app) |
+| `penke-simbolo.svg` / `.png` | Símbolo solo: 6 surcos, para 48 px o más |
+| `penke-simbolo-blanco.svg` / `.png` | Símbolo solo sobre fondo oscuro |
+| `penke-simbolo-32.svg` | Símbolo simplificado de 4 surcos y trazo grueso, para 24–40 px |
+| `penke-simbolo-16.svg` | Símbolo de 3 surcos, para 16–20 px |
+| `penke-icono-app.svg` | Ícono de la app (cuadrado azul con la huella en blanco) |
+| `penke-icono-app-1024.svg` / `.png` | Fuente de los íconos de escritorio, con el margen que piden macOS y Windows |
+| `penke-icono-app-32px-1024.png` | Fuente del ícono para 32 px (4 surcos) |
+| `penke-icono-app-16px-1024.png` | Fuente del ícono para 16–24 px (3 surcos) |
+
+El nombre “penké” va en Bricolage Grotesque Bold (opsz 96), convertido a trazos en los SVG.
 
 ## Paleta
 
-| Token | Hex | Uso |
+| Color | Hex | Uso |
 |---|---|---|
-| Azul Firma | `#2563EB` | Acciones primarias, isotipo, navegación activa |
-| Tinta Penké | `#0F172A` | Sidebar, fondos oscuros, texto de alto énfasis |
-| Verde Penké | `#0E8F79` | Check del isotipo, acento de autenticidad |
-| Oro Sello | `#C89532` | Detalles editoriales — uso muy limitado |
+| Tinta | `#141414` | Símbolo y nombre sobre fondo claro |
+| Azul firma | `#3D5AFE` | Punto de la firma y fondo del ícono |
+| Papel | `#F6F3EC` | Fondo claro; símbolo y nombre sobre fondo oscuro |
+| Azul sobre oscuro | `#8592FF` | Punto de la firma sobre fondo oscuro |
 
-## Variantes pendientes
-
-- `penke-isotipo-white.svg` — sobre fondos oscuros
-- `penke-isotipo-dark.svg` — monocromático oscuro
-- `penke-isotipo-micro.svg` — versión simplificada para 16/24 px
-- `penke-imagotipo-white.svg` — texto blanco para sidebar (generada en `src/assets/`)
-- `penke-imagotipo-horizontal-white.svg`
-- `penke-isologo-compacto.svg` — símbolo + nombre en unidad inseparable
-
-## Regenerar iconos de la aplicación
+## Regenerar los íconos de la app
 
 ```bash
-npx tauri icon brand/master/penke-app-icon.png
+npx tauri icon brand/master/penke-icono-app-1024.png
 ```
 
-## Área de protección
+Después hay que rehacer `src-tauri/icons/icon.ico`, `32x32.png`, `Square30x30Logo.png` y `Square44x44Logo.png` con las fuentes simplificadas: 16–24 px salen de `penke-icono-app-16px-1024.png`, 32–40 px de `penke-icono-app-32px-1024.png` y el resto de `penke-icono-app-1024.png`. Con la huella completa, a 16 px los surcos se empastan.
 
-- Imagotipo: espacio libre mínimo de **1x** (altura de la "e" minúscula) en todos los lados.
-- Isotipo: espacio libre mínimo de **0,75x**.
-- Tamaño mínimo imagotipo en pantalla: **96 px de ancho**.
-- Tamaño mínimo isotipo en pantalla: **16 px**.
+## Animación
+
+El splash de la app (`index.html`) dibuja la huella de un solo trazo, luego la línea de firma, luego el punto y al final aparece el nombre. Es solo CSS (`stroke-dashoffset`), porque la CSP de la app no permite scripts en línea.
 
 ## Usos incorrectos
 
-- No quitar el acento de Penké.
-- No usar "PENKE", "Penke" ni "PenkéEC".
-- No rotar ni deformar el isotipo.
-- No combinar con escudos o logos institucionales.
-- No usar el texto del logotipo como isotipo en tamaños pequeños.
-- No colocar la versión de texto oscuro sobre fondos oscuros sin la variante blanca.
+- No quitar la tilde de Penké ni escribir “PENKE” o “Penke”.
+- No separar la línea de firma de la huella ni quitar el punto.
+- No rotar, deformar ni cambiar el grosor del trazo.
+- No usar la huella de 6 surcos por debajo de 48 px: usar las versiones simplificadas.
+- No poner la versión en tinta sobre fondos oscuros: usar la blanca.

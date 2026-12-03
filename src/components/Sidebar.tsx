@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { PenLine, ShieldCheck, BadgeCheck, Home, RefreshCw, History, Keyboard, Monitor, Sun, Moon, Plug } from "lucide-react";
 import { useTheme, type Tema } from "../hooks/useTheme";
-import imagotipoWhite from "../assets/penke-imagotipo-white.svg";
+import logoBlanco from "../assets/penke-logo-blanco.svg";
 
 const links = [
   { to: "/",           Icon: Home,        label: "Inicio" },
@@ -25,7 +25,7 @@ export function Sidebar({ onCheckUpdates, onShowShortcuts }: { onCheckUpdates: (
   return (
     <aside data-fixed-palette className="sticky top-0 flex h-screen max-h-screen flex-col w-56 lg:w-60 bg-[#0f172a] text-white flex-shrink-0 overflow-hidden">
       <div className="px-5 py-4 border-b border-white/10">
-        <img src={imagotipoWhite} alt="Penké" className="w-40 mb-1.5" />
+        <img src={logoBlanco} alt="Penké" className="w-32 mb-2" />
         <p className="text-xs text-slate-400">Versión {APP_VERSION}</p>
       </div>
 
