@@ -11,7 +11,9 @@
   <img src="https://img.shields.io/badge/licencia-MIT-16a34a" alt="Licencia MIT" />
 </p>
 
-Penké es una aplicación de escritorio para firmar, verificar y validar documentos PDF con certificados digitales acreditados en Ecuador. Funciona de forma local y no requiere instalar Java ni componentes adicionales para utilizarla.
+Penké es una aplicación de escritorio gratuita y de código abierto para firmar, verificar y validar documentos PDF con certificados de firma electrónica acreditados en Ecuador. Las firmas son PAdES estándar y se validan en FirmaEC y Adobe Acrobat. Todo pasa en tu computadora: tu certificado y tu contraseña no salen de ella, y no necesitas instalar Java ni nada más.
+
+También puedes firmar desde el navegador en [penke.nekateklabs.com/firmar](https://penke.nekateklabs.com/firmar), o pedirle a tu IA (Claude, Codex o Cursor) que firme por ti.
 
 > El nombre *Penké* se inspira en una expresión de la lengua Shuar asociada con lo auténtico y verdadero.
 
@@ -38,15 +40,28 @@ La instalación requiere confirmación, descarga el paquete firmado y reinicia l
 
 ## Funcionalidades
 
-- Configuración guiada de la identidad digital.
-- Compatibilidad con certificados `.p12` / `.pfx` y tokens USB (HSM).
-- Visor PDF integrado con posicionamiento de firma por clic.
-- Firma individual y firma en lote de múltiples documentos.
-- Perfiles de firma guardados para reutilizar configuraciones.
-- Contraseña local protegida mediante almacenamiento seguro.
-- Autocomplete de provincias, cantones y parroquias del Ecuador.
-- Selección de carpeta de destino e historial de documentos firmados.
-- Validación e inspección de firmas digitales existentes.
+- Certificados `.p12` / `.pfx` y tokens USB de las entidades acreditadas en Ecuador.
+- Visor PDF integrado: pones la firma con un clic y puedes achicarla hasta el 40 % si el espacio es pequeño.
+- Sello con QR verificable en línea y la cédula enmascarada.
+- Firma individual y firma en lote de varios documentos.
+- Perfiles de firma guardados para no repetir la configuración.
+- Contraseña protegida en el almacenamiento seguro del sistema.
+- Verificación de PDF firmados y revisión de certificados (vigencia y revocación por OCSP o CRL).
+- Historial de documentos firmados y carpeta de destino a elección.
+- Tema claro y oscuro, atajos de teclado y actualizaciones automáticas firmadas.
+
+## Firma desde tu IA (MCP)
+
+Penké trae un servidor [MCP](https://modelcontextprotocol.io) para firmar desde Claude Desktop, Claude Code, Codex o Cursor:
+
+1. En Penké, entra a **Conectar con tu IA** y pulsa **Conectar** junto a tu IA.
+2. Reinicia tu IA y pídele, por ejemplo: “Firma con Penké este oficio”.
+3. La IA busca dónde va la firma y te muestra los lugares posibles; tú eliges uno.
+4. Penké abre su propia ventana: eliges el certificado, escribes la contraseña y confirmas.
+
+La IA recibe la imagen de la página y el texto cercano a la firma para mostrártela. Nunca ve tu contraseña ni tu certificado, y sin tu confirmación no hay firma. ChatGPT todavía no puede conectarse, porque solo acepta conectores en internet; si usas OpenAI, conecta Codex.
+
+Si solo quieres usarlo desde la IA, hay un [paquete MCP para Windows](https://penke.nekateklabs.com/descargar?os=mcp) que no necesita instalar la app: descomprímelo y corre `penke-mcp.cmd --config` para obtener la configuración de tu IA.
 
 ## Requisitos de uso
 
@@ -117,7 +132,11 @@ npm run release minor   # Nuevas funcionalidades compatibles
 npm run release major   # Cambios incompatibles
 ```
 
-El workflow de GitHub Actions genera automáticamente los instaladores para Windows, macOS y Linux al publicar un tag `v*`. En Windows también prepara un paquete `.msix` para Microsoft Store. Las variables `MSIX_IDENTITY_NAME` y `MSIX_PUBLISHER` deben contener los valores exactos asignados por Partner Center; el workflow detiene la publicación si faltan.
+Al publicar un tag `v*`, GitHub Actions arma los instaladores con tres workflows independientes (`release-windows.yml`, `release-macos.yml` y `release-linux.yml`): si uno se demora o falla, los demás publican igual. macOS sale en dos instaladores, uno para Apple Silicon y otro para Intel, cada uno armado en su propia máquina. Para rearmar un sistema de una versión ya publicada:
+
+```bash
+gh workflow run release-macos.yml -f tag=v1.0.15
+```
 
 Las releases incluyen artefactos firmados para que el actualizador pueda verificar su autenticidad. La clave privada nunca debe entrar al repositorio. La primera vez, guárdala como secreto de GitHub desde PowerShell:
 
