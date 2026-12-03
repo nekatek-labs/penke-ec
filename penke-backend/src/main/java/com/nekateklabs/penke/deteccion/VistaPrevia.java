@@ -72,6 +72,20 @@ public final class VistaPrevia {
      * @param dpi    resolución de la imagen (se limita a 50–200)
      */
     public static Imagen generar(Path pdf, int pagina, List<Marca> marcas, CertProfile perfil, int dpi) throws IOException {
+        return generar(pdf, pagina, marcas, perfil, dpi, null, 0);
+    }
+
+    /**
+     * Como {@link #generar}, pero recortada alrededor de {@code foco} con
+     * {@code margen} puntos de aire: muestra de cerca dónde queda el sello.
+     */
+    public static Imagen recorte(Path pdf, int pagina, List<Marca> marcas, CertProfile perfil, int dpi,
+                                 Caja foco, int margen) throws IOException {
+        return generar(pdf, pagina, marcas, perfil, dpi, foco, margen);
+    }
+
+    private static Imagen generar(Path pdf, int pagina, List<Marca> marcas, CertProfile perfil, int dpi,
+                                  Caja foco, int margen) throws IOException {
         int resolucion = Math.max(DPI_MIN, Math.min(DPI_MAX, dpi));
         // Se trabaja sobre una copia en memoria: el sello de muestra nunca toca el archivo
         try (PDDocument doc = Loader.loadPDF(pdf.toFile())) {
@@ -85,6 +99,13 @@ public final class VistaPrevia {
 
             BufferedImage img = new PDFRenderer(doc).renderImageWithDPI(pagina - 1, resolucion, ImageType.RGB);
             dibujarMarcas(img, page, enPagina, resolucion / 72f);
+            if (foco != null) {
+                Caja zona = new Caja(foco.left() - margen, foco.bottom() - margen,
+                    foco.width() + 2 * margen, foco.height() + 2 * margen);
+                Rectangle r = enImagen(transformacion(page, resolucion / 72f), zona)
+                    .intersection(new Rectangle(0, 0, img.getWidth(), img.getHeight()));
+                if (!r.isEmpty()) img = img.getSubimage(r.x, r.y, r.width, r.height);
+            }
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             ImageIO.write(img, "png", out);

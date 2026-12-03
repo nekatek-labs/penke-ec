@@ -28,9 +28,15 @@ public interface Confirmador {
         public String toString() { return etiqueta; }
     }
 
+    /** Un lugar de firma: «Página 2 · lugar 3» y de qué se trata. */
+    record Lugar(String titulo, String detalle) {}
+
+    /** Vista de cerca de dónde queda el sello (PNG) con su pie. */
+    record Miniatura(byte[] png, String pie) {}
+
     /** Lo que se pide firmar, para mostrárselo a la persona. */
-    record Solicitud(String documento, String carpeta, List<String> lugares, String razon, String localizacion,
-                     boolean qrVerificable, List<OpcionCert> opciones, OpcionCert sugerida) {}
+    record Solicitud(String documento, String carpeta, List<Lugar> lugares, String razon, String localizacion,
+                     boolean qrVerificable, List<OpcionCert> opciones, OpcionCert sugerida, Miniatura miniatura) {}
 
     /** Certificado abierto y validado. */
     record Abierto(Credencial credencial, CertValidator.Resultado validacion) {}

@@ -209,7 +209,8 @@ class McpServerTest {
         }
         assertTrue(Files.exists(pdf), "El original no se toca");
         assertEquals("Aprobado", pedidas.get(0).razon());
-        assertTrue(pedidas.get(0).lugares().get(0).startsWith("Página 1, lugar " + recomendado));
+        assertEquals("Página 1 · lugar " + recomendado, pedidas.get(0).lugares().get(0).titulo());
+        assertNotNull(pedidas.get(0).miniatura(), "La ventana muestra de cerca dónde queda el sello");
 
         // Queda recordado (sin contraseña) para la próxima vez
         JsonNode certs = datos(conversar(llamada(4, "certificados", Map.of())).get(4));

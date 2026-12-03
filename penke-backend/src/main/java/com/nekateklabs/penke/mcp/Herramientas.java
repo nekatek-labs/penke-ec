@@ -340,7 +340,8 @@ public final class Herramientas {
         }
 
         List<Sello> sellos = new ArrayList<>();
-        List<String> lugares = new ArrayList<>();
+        List<Confirmador.Lugar> lugares = new ArrayList<>();
+        List<String> etiquetas = new ArrayList<>();
         Analisis a = null;
         for (JsonNode u : ubicaciones) {
             if (u.hasNonNull("candidato")) {
@@ -357,13 +358,15 @@ public final class Herramientas {
                         + "Elige otro lugar o indica una posición a mano.");
                 }
                 sellos.add(new Sello(c.pagina(), c.sello().left(), c.sello().bottom(), c.escala()));
-                lugares.add("Página " + c.pagina() + ", lugar " + id + ": " + c.motivo()
-                    + " (sello al " + Math.round(c.escala() * 100) + " %)");
+                lugares.add(new Confirmador.Lugar("Página " + c.pagina() + " · lugar " + id,
+                    c.motivo() + tamano(c.escala())));
+                etiquetas.add(String.valueOf(id));
             } else {
                 Sello s = sellosManuales(F.arrayNode().add(u)).get(0);
                 sellos.add(s);
-                lugares.add("Página " + s.pagina() + ", posición indicada (" + s.left() + ", " + s.bottom()
-                    + "; sello al " + Math.round(s.scale() * 100) + " %)");
+                lugares.add(new Confirmador.Lugar("Página " + s.pagina() + " · posición indicada",
+                    "En x " + s.left() + ", y " + s.bottom() + " pt" + tamano(s.scale())));
+                etiquetas.add(String.valueOf(sellos.size()));
             }
         }
         FirmaService.validarDocumento(pdf, true, sellos);
@@ -384,7 +387,7 @@ public final class Herramientas {
 
         Solicitud solicitud = new Solicitud(pdf.getFileName().toString(), pdf.getParent().toString(), lugares,
             args.path("razon").asText(""), args.path("localizacion").asText(""),
-            args.path("qr_verificable").asBoolean(false), opciones, sugerida);
+            args.path("qr_verificable").asBoolean(false), opciones, sugerida, miniatura(pdf, sellos, etiquetas));
 
         Optional<Aprobacion> aprobacion;
         unaFirmaALaVez.lockInterruptibly();
@@ -435,6 +438,31 @@ public final class Herramientas {
             return exito(r);
         } finally {
             if (cred.password() != null) Arrays.fill(cred.password(), '\0');
+        }
+    }
+
+    private static String tamano(double escala) {
+        long pct = Math.round(escala * 100);
+        return pct == 100 ? "" : " · sello al " + pct + " %";
+    }
+
+    /** De cerca, el primer sello pedido con los demás de su página; sin imagen si algo falla. */
+    private Confirmador.Miniatura miniatura(Path pdf, List<Sello> sellos, List<String> etiquetas) {
+        try {
+            Sello primero = sellos.get(0);
+            List<VistaPrevia.Marca> marcas = new ArrayList<>();
+            for (int i = 0; i < sellos.size(); i++) {
+                Sello s = sellos.get(i);
+                Caja caja = new Caja(s.left(), s.bottom(), Math.round(s.width()), Math.round(s.height()));
+                marcas.add(new VistaPrevia.Marca(etiquetas.get(i), s.pagina(), caja, DetectorFirmas.calidad(s.scale()), caja, false));
+            }
+            Caja foco = new Caja(primero.left(), primero.bottom(), Math.round(primero.width()), Math.round(primero.height()));
+            VistaPrevia.Imagen img = VistaPrevia.recorte(pdf, primero.pagina(), marcas, perfilDeMuestra(), 110, foco, 70);
+            long otras = sellos.stream().map(Sello::pagina).filter(p -> p != primero.pagina()).distinct().count();
+            String pie = "Página " + primero.pagina() + (otras > 0 ? " · y " + otras + (otras == 1 ? " página más" : " páginas más") : "");
+            return new Confirmador.Miniatura(img.png(), pie);
+        } catch (Exception e) {
+            return null;
         }
     }
 
