@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.16] — 2026-12-03
+
+### Marca nueva
+- Penké estrena logo: una huella dibujada con una sola línea que termina en la línea de firma y un punto azul.
+- Al abrir la app, la huella se dibuja de un trazo mientras carga. Respeta el tema claro u oscuro y el movimiento reducido del sistema.
+- Íconos nuevos de la app y del instalador, con versiones simplificadas para los tamaños chicos (barra de tareas y menús).
+- La ventana de confirmación de firma desde tu IA también usa la marca nueva.
+
+### macOS
+- Ahora hay un instalador para Mac con Apple Silicon y otro para Mac con procesador Intel.
+
 ## [1.0.15] — 2026-12-03
 
 ### Corregido
