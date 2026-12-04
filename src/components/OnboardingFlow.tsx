@@ -12,6 +12,8 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { DropZone } from "./DropZone";
 import { PasswordInput } from "./ui";
 import { LugarSelector } from "./LugarSelector";
+import { CedulaMask } from "./CedulaMask";
+import { normalizeDisplayPath } from "../lib/paths";
 import { api, type TokenInfo } from "../lib/api";
 import { sessionStore } from "../hooks/useSessionStore";
 import { claveStoreKey, type Preset } from "../hooks/usePresets";
@@ -144,7 +146,12 @@ export function CertIdentityCard({ titular, cedula, cargo, validoHasta, emisor }
             {cargo && <p className="text-xs text-blue-300 mt-0.5">{cargo}</p>}
           </div>
         </div>
-        <p className="text-sm text-blue-300 mt-2 font-mono tracking-wider pl-0.5">CI: {cedula}</p>
+        <div className="mt-2 pl-0.5 text-sm text-blue-200">
+          <CedulaMask
+            cedula={cedula}
+            buttonClassName="text-blue-100 hover:text-white hover:bg-white/15"
+          />
+        </div>
 
         <div className="mt-4 pt-4 border-t border-white/20 space-y-1.5">
           <div className="flex items-end justify-between">
@@ -213,7 +220,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
 
   // Preferences + destination
   const [estampado,      setEstampado]      = useState<Estampado>("QR");
-  const [lugar,          setLugar]          = useState("Quito, Pichincha");
+  const [lugar,          setLugar]          = useState("");
   const [nombre,         setNombre]         = useState("Mi firma");
   const [carpetaDestino, setCarpetaDestino] = useState("");
   const [defaultFolder,  setDefaultFolder]  = useState("");
@@ -226,7 +233,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
     setTipoFirma("archivo"); setCert(""); setClave("");
     setVerifying(false); setCertInfo(null); setCertError(""); setTokenError("");
     setTokens([]); setSelectedAlias(""); setDetecting(false);
-    setEstampado("QR"); setLugar("Quito, Pichincha"); setNombre("Mi firma");
+    setEstampado("QR"); setLugar(""); setNombre("Mi firma");
     setCarpetaDestino(""); setSaved(null); setRecordarClave(false);
     goNext("identity");
   }
@@ -288,7 +295,8 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
       tokenAlias:  tipoFirma === "token"   ? selectedAlias             : "",
       tokenNombre: tipoFirma === "token"   ? (tokenInfo?.nombre ?? "") : "",
       razon: "", lugar, estampado, recordarClave,
-      carpetaBaseUsuario: carpetaDestino || defaultFolder || undefined,
+      // Solo guardar carpetaBaseUsuario cuando el usuario eligió explícitamente una carpeta personalizada
+      carpetaBaseUsuario: carpetaDestino || undefined,
       certTitular:    certInfo?.titular    ?? "",
       certCedula:     certInfo?.cedula     ?? "",
       certValidoHasta: certInfo?.validoHasta ?? "",
@@ -296,18 +304,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
   }
 
   async function saveAndFinish() {
-    let folder = carpetaDestino;
-    if (!folder) {
-      if (defaultFolder) {
-        folder = defaultFolder;
-      } else {
-        try {
-          const docs = await invoke<string>("carpeta_penke_defecto");
-          if (docs) { folder = docs; setDefaultFolder(docs); }
-        } catch { /* usar fallback del backend */ }
-      }
-    }
-    const profile = { ...buildProfile(), carpetaBaseUsuario: folder || undefined };
+    const profile = buildProfile();
     setSaved(profile);
     goNext("done");
   }
@@ -391,9 +388,9 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
                 <p className="font-medium text-slate-700">{saved.estampado ? "Sello Penké" : "Sin sello"}</p>
               </div>
               <div className="col-span-2">
-                <p className="text-slate-400">Destino</p>
-                <p className="font-mono text-slate-600 truncate">
-                  {saved.carpetaBaseUsuario ? `${saved.carpetaBaseUsuario}/Penké Firmas` : "Documentos/Penké Firmas"}
+                <p className="text-slate-600">Destino</p>
+                <p className="font-mono text-slate-800 truncate">
+                  {normalizeDisplayPath(saved.carpetaBaseUsuario ? `${saved.carpetaBaseUsuario}/Penké Firmas` : "Documentos/Penké Firmas")}
                 </p>
               </div>
             </div>
@@ -464,11 +461,15 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-slate-800 truncate">{cert.split(/[\\/]/).pop()}</p>
-                    <p className="text-xs text-slate-400">Certificado cargado</p>
+                    <p className="text-xs text-slate-600">Certificado cargado</p>
                   </div>
-                  <button onClick={() => { setCert(""); setClave(""); setCertError(""); }}
-                    className="text-slate-400 hover:text-red-400 transition-colors flex-shrink-0">
-                    <X size={14} />
+                  <button
+                    type="button"
+                    aria-label="Quitar certificado seleccionado"
+                    onClick={() => { setCert(""); setClave(""); setCertError(""); }}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors flex-shrink-0 cursor-pointer"
+                  >
+                    <X size={15} aria-hidden />
                   </button>
                 </div>
               )}
@@ -545,7 +546,9 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-slate-800 truncate">{t.nombre}</p>
-                          <p className="text-xs text-slate-400">{t.cedula}{t.cargo ? ` · ${t.cargo}` : ""}</p>
+                          <p className="text-xs text-slate-600">
+                            <CedulaMask cedula={t.cedula} />{t.cargo ? ` · ${t.cargo}` : ""}
+                          </p>
                         </div>
                       </button>
                     ))}
@@ -587,7 +590,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
   }
 
   const displayFolder = carpetaDestino || defaultFolder;
-  const destino = displayFolder ? `${displayFolder}\\Penké Firmas` : "Documentos\\Penké Firmas";
+  const destino = normalizeDisplayPath(displayFolder ? `${displayFolder}/Penké Firmas` : "Documentos/Penké Firmas");
 
   return (
     <AnimatePresence custom={dir} mode="wait">
@@ -625,7 +628,7 @@ export function OnboardingFlow({ onComplete, onAddAnother, onCompleteAndSign }: 
             <span>
               <span className="text-sm font-medium text-slate-800 block">Personalizar (opcional)</span>
               <span className="text-xs text-slate-600 block mt-0.5">
-                {estampado ? "Sello Penké" : "Sin sello"} · {lugar} · {destino}
+                {estampado ? "Sello Penké" : "Sin sello"} · {lugar || "Sin lugar fijo"} · {carpetaDestino ? destino : "Documentos\\Penké Firmas"}
               </span>
             </span>
             <ArrowRight size={16} className="text-slate-500 transition-transform group-open:rotate-90 flex-shrink-0" aria-hidden />

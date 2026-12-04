@@ -30,17 +30,18 @@ import java.util.Set;
 
 /**
  * Verificación de las firmas de un PDF: integridad del contenido firmado,
- * certificado (cadena, vigencia a la fecha de firma y revocación) y si el
- * documento cambió después de la última firma.
+ * certificado (cadena, vigencia a la fecha de firma y revocación), presencia
+ * de sello de tiempo RFC 3161 y si el documento cambió tras la última firma.
  */
 public final class PdfSignatureVerifier {
 
     public record Firma(
         CertProfile titular, String entidad, Date fecha, String razon,
-        boolean integra, CertValidator.Resultado certificado, boolean valida, String aviso
+        boolean integra, CertValidator.Resultado certificado, boolean valida, String aviso,
+        boolean selloTiempo
     ) {}
 
-    public record Resultado(List<Firma> firmas, boolean documentoValido) {}
+    public record Resultado(List<Firma> firmas, boolean documentoValido, boolean sinCambiosPosteriores) {}
 
     private static final JcaX509CertificateConverter CONVERTER = new JcaX509CertificateConverter();
 
@@ -71,7 +72,8 @@ public final class PdfSignatureVerifier {
             }
         }
         boolean todasValidas = !firmas.isEmpty() && firmas.stream().allMatch(Firma::valida);
-        return new Resultado(firmas, todasValidas && sinCambiosPosteriores(pdf, finUltimaFirma));
+        boolean sinCambios = firmas.isEmpty() || sinCambiosPosteriores(pdf, finUltimaFirma);
+        return new Resultado(firmas, todasValidas && sinCambios, sinCambios);
     }
 
     static Firma verificarFirma(PDSignature sig, byte[] pdf, Set<TrustAnchor> anclas) {
@@ -97,6 +99,7 @@ public final class PdfSignatureVerifier {
                 integra = false;
             }
 
+            boolean tieneTsa = tieneSelloDeTiempo(si);
             Date fecha = fechaDeFirma(si, fechaDiccionario);
             CertValidator.Resultado resultado = CertValidator.validar(cert, cadena, fecha, true, anclas);
             // Una revocación posterior a la firma no la invalida
@@ -109,9 +112,22 @@ public final class PdfSignatureVerifier {
                 : !certOk ? resultado.detalle()
                 : resultado.estado() == CertValidator.Estado.VALIDO ? ""
                 : resultado.detalle();
-            return new Firma(CertProfile.from(cert), entidad(cert), fecha, razon, integra, resultado, integra && certOk, aviso);
+            return new Firma(CertProfile.from(cert), entidad(cert), fecha, razon, integra, resultado, integra && certOk, aviso, tieneTsa);
         } catch (Exception e) {
             return invalida(razon, fechaDiccionario, "No se pudo leer la firma: " + e.getMessage());
+        }
+    }
+
+    static boolean tieneSelloDeTiempo(SignerInformation si) {
+        AttributeTable noFirmados = si.getUnsignedAttributes();
+        if (noFirmados == null) return false;
+        Attribute ts = noFirmados.get(PKCSObjectIdentifiers.id_aa_signatureTimeStampToken);
+        if (ts == null) return false;
+        try {
+            new TimeStampToken(new CMSSignedData(ts.getAttrValues().getObjectAt(0).toASN1Primitive().getEncoded()));
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 
@@ -160,6 +176,6 @@ public final class PdfSignatureVerifier {
 
     private static Firma invalida(String razon, Date fecha, String aviso) {
         return new Firma(new CertProfile(CertProfile.Tipo.OTRO, "", "", "", "", ""), "", fecha, razon, false,
-            new CertValidator.Resultado(CertValidator.Estado.NO_CONFIABLE, aviso, null), false, aviso);
+            new CertValidator.Resultado(CertValidator.Estado.NO_CONFIABLE, aviso, null), false, aviso, false);
     }
 }

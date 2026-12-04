@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { MapPin, X } from "lucide-react";
 import { LUGARES_EC } from "../data/ecuador-geo";
 
@@ -11,15 +11,15 @@ interface Props {
 
 const MAX_SUGGESTIONS = 8;
 
-export function LugarAutocomplete({ value, onChange, placeholder = "Cuenca, Azuay, Ecuador", className }: Props) {
+export function LugarAutocomplete({ value, onChange, placeholder = "Ej. Cuenca, Azuay", className }: Props) {
   const [query,    setQuery]    = useState(value);
   const [open,     setOpen]     = useState(false);
   const [cursor,   setCursor]   = useState(-1);
+  const listboxId  = useId();
   const inputRef   = useRef<HTMLInputElement>(null);
   const listRef    = useRef<HTMLUListElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // Sincronizar query cuando el valor externo cambia (ej. reset)
   useEffect(() => { setQuery(value); }, [value]);
 
   const suggestions = useCallback((): string[] => {
@@ -61,7 +61,6 @@ export function LugarAutocomplete({ value, onChange, placeholder = "Cuenca, Azua
     }
   }
 
-  // Scroll item activo a la vista
   useEffect(() => {
     if (cursor >= 0 && listRef.current) {
       const li = listRef.current.children[cursor] as HTMLElement;
@@ -69,7 +68,6 @@ export function LugarAutocomplete({ value, onChange, placeholder = "Cuenca, Azua
     }
   }, [cursor]);
 
-  // Cerrar al hacer clic fuera
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
@@ -85,53 +83,63 @@ export function LugarAutocomplete({ value, onChange, placeholder = "Cuenca, Azua
   return (
     <div ref={wrapperRef} className={`relative ${className ?? ""}`}>
       <div className="relative">
-        <MapPin size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <MapPin size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" aria-hidden />
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-label="Localización"
+          aria-expanded={showDropdown}
+          aria-controls={showDropdown ? listboxId : undefined}
+          aria-autocomplete="list"
           value={query}
           onChange={(e) => handleInput(e.target.value)}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           autoComplete="off"
-          className="w-full pl-9 pr-8 rounded-lg border border-slate-200 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 transition-shadow bg-white"
+          className="w-full pl-9 pr-9 rounded-lg border border-slate-300 py-2.5 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow bg-white"
         />
         {query && (
           <button
             type="button"
+            aria-label="Borrar localización"
+            title="Borrar localización"
             onClick={() => { setQuery(""); onChange(""); inputRef.current?.focus(); }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition-colors"
+            className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            <X size={13} />
+            <X size={14} aria-hidden />
           </button>
         )}
       </div>
 
       {showDropdown && (
         <ul
+          id={listboxId}
           ref={listRef}
+          role="listbox"
+          aria-label="Localización"
           className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-y-auto max-h-52 py-1"
         >
           {items.map((item, i) => {
             const parts = item.split(", ");
             return (
-              <li key={item}>
-                <button
-                  type="button"
-                  onMouseDown={(e) => { e.preventDefault(); select(item); }}
-                  className={[
-                    "w-full text-left px-3.5 py-2 flex items-baseline gap-2 transition-colors",
-                    i === cursor ? "bg-blue-50" : "hover:bg-slate-50",
-                  ].join(" ")}
-                >
-                  <span className="text-sm font-medium text-slate-800 shrink-0">{parts[0]}</span>
-                  {parts.length > 1 && (
-                    <span className="text-xs text-slate-400 truncate">
-                      {parts.slice(1).join(", ")}
-                    </span>
-                  )}
-                </button>
+              <li
+                key={item}
+                role="option"
+                aria-selected={i === cursor}
+                onMouseDown={(e) => { e.preventDefault(); select(item); }}
+                className={[
+                  "w-full text-left px-3.5 py-2 flex items-baseline gap-2 transition-colors cursor-pointer",
+                  i === cursor ? "bg-blue-50" : "hover:bg-slate-50",
+                ].join(" ")}
+              >
+                <span className="text-sm font-medium text-slate-800 shrink-0">{parts[0]}</span>
+                {parts.length > 1 && (
+                  <span className="text-xs text-slate-600 truncate">
+                    {parts.slice(1).join(", ")}
+                  </span>
+                )}
               </li>
             );
           })}

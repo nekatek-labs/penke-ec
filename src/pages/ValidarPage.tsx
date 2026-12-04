@@ -6,6 +6,7 @@ import {
   AlertCircle, ArrowRight, Info,
 } from "lucide-react";
 import { DropZone }              from "../components/DropZone";
+import { CedulaMask }            from "../components/CedulaMask";
 import { PasswordInput }         from "../components/ui";
 import { toast }                 from "../components/Toast";
 import { useLocalStorage }       from "../hooks/useLocalStorage";
@@ -179,20 +180,28 @@ export function ValidarPage() {
                 {/* Datos del titular */}
                 <motion.div
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}
-                  className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6"
+                  className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6"
                 >
-                  <h2 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-4">Datos del titular</h2>
-                  <dl className="grid grid-cols-2 gap-x-8 gap-y-4">
+                  <h2 className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-4">Datos del titular</h2>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+                    <div>
+                      <dt className="text-xs font-medium text-slate-600">Nombre completo</dt>
+                      <dd className="text-sm font-semibold text-slate-800 mt-0.5">{data.nombre} {data.apellido}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-medium text-slate-600">Documento de identidad</dt>
+                      <dd className="text-sm font-semibold text-slate-800 mt-0.5">
+                        <CedulaMask cedula={data.cedula} prefix="" />
+                      </dd>
+                    </div>
                     {([
-                      ["Nombre completo", `${data.nombre} ${data.apellido}`],
-                      ["Cédula",          data.cedula],
-                      ["Cargo",           data.cargo       || "—"],
-                      ["Institución",     data.institucion || "—"],
-                      ["Válido desde",    data.validoDesde],
-                      ["Válido hasta",    data.validoHasta],
+                      ["Cargo",        data.cargo       || "—"],
+                      ["Institución",  data.institucion || "—"],
+                      ["Válido desde", data.validoDesde],
+                      ["Válido hasta", data.validoHasta],
                     ] as [string, string][]).map(([k, v]) => (
                       <div key={k}>
-                        <dt className="text-xs text-slate-400">{k}</dt>
+                        <dt className="text-xs font-medium text-slate-600">{k}</dt>
                         <dd className="text-sm font-semibold text-slate-800 mt-0.5">{v}</dd>
                       </div>
                     ))}
@@ -202,14 +211,14 @@ export function ValidarPage() {
                 {/* Entidad emisora */}
                 <motion.div
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}
-                  className="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-4"
+                  className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4"
                 >
-                  <p className="text-xs text-slate-400 mb-1">Entidad certificadora emisora</p>
-                  <p className="text-xs font-mono text-slate-600 break-all leading-relaxed">{data.emisor}</p>
+                  <p className="text-xs font-medium text-slate-600 mb-1">Entidad certificadora emisora</p>
+                  <p className="text-xs font-mono text-slate-700 break-all leading-relaxed">{data.emisor}</p>
                 </motion.div>
 
                 {/* Nota sobre OCSP en resultados */}
-                <p className="text-[11px] text-slate-400 text-center">
+                <p className="text-xs text-slate-600 text-center">
                   Estado consultado a la entidad certificadora · {new Date().toLocaleString("es-EC", { dateStyle: "short", timeStyle: "short" })}
                 </p>
               </motion.div>

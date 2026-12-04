@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, Crosshair, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Crosshair } from "lucide-react";
 import { Button } from "../ui";
 import { PdfViewerModal } from "../PdfViewerModal";
+import { StampPlacementPreview } from "../StampPlacementPreview";
 import type { Preset } from "../../hooks/usePresets";
 import type { StampPos } from "./SignWizard";
 
@@ -38,43 +39,41 @@ export function StepAppearance({ profile, doc, stamps, setStamps, onBack, onNext
 
       <div>
         <button
+          type="button"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 mb-4 transition-colors">
-          <ArrowLeft size={15} /> Documento
+          className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 mb-4 transition-colors cursor-pointer">
+          <ArrowLeft size={15} aria-hidden /> Documento
         </button>
-        <h2 ref={headingRef} tabIndex={-1} className="text-base font-bold text-slate-800">
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-bold text-slate-800">
           ¿Dónde va la firma en el documento?
         </h2>
         <p className="text-sm text-slate-600 mt-1">
-          Abre el documento y haz clic donde quieres tu firma. Puedes achicarla si el espacio es pequeño y repetirla en otras hojas.
+          Abre el documento para colocar y ajustar el tamaño de tu sello. Si necesitas firmar varias hojas, puedes añadir firmas adicionales dentro del visor.
         </p>
       </div>
 
       {stamps.length > 0 ? (
-        <div className="flex items-center justify-between gap-4 px-5 py-4 rounded-2xl border border-green-200 bg-green-50">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 size={20} className="text-green-600 flex-shrink-0" aria-hidden />
-            <p className="text-sm text-slate-700">
-              {stamps.length === 1
-                ? <>Firma en la <strong>página {stamps[0].pagina}</strong></>
-                : <><strong>{stamps.length} firmas</strong> en las páginas {stamps.map((s) => s.pagina).join(", ")}</>}
-              {stamps[0].scale !== 1 && <> · tamaño {Math.round(stamps[0].scale * 100)}%</>}
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => setShowViewer(true)}>Cambiar</Button>
-        </div>
+        <StampPlacementPreview
+          ruta={doc}
+          stamps={stamps}
+          titular={profile.certTitular || profile.nombre}
+          onEditPosition={() => setShowViewer(true)}
+          onExpand={() => setShowViewer(true)}
+          editLabel="Cambiar posición o añadir hojas"
+        />
       ) : (
         <button
+          type="button"
           onClick={() => setShowViewer(true)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-6 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/50 text-sm font-semibold text-blue-700 hover:border-blue-500 hover:bg-blue-50 transition-colors"
+          className="w-full flex items-center justify-center gap-2.5 px-4 py-7 rounded-2xl border-2 border-dashed border-blue-400 bg-blue-50/60 text-sm font-semibold text-blue-700 hover:border-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
         >
-          <Crosshair size={16} aria-hidden /> Ubicar la firma en el documento
+          <Crosshair size={18} aria-hidden /> Abrir documento y ubicar la firma
         </button>
       )}
 
       <div className="flex justify-between">
-        <Button variant="secondary" onClick={onBack} icon={<ArrowLeft size={14} />}>Atrás</Button>
-        <Button onClick={onNext} size="lg" disabled={stamps.length === 0} icon={<ArrowRight size={14} />}>Continuar</Button>
+        <Button variant="secondary" onClick={onBack} icon={<ArrowLeft size={14} aria-hidden />}>Atrás</Button>
+        <Button onClick={onNext} size="lg" disabled={stamps.length === 0} icon={<ArrowRight size={14} aria-hidden />}>Continuar</Button>
       </div>
     </div>
   );

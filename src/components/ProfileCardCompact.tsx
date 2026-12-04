@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { KeyRound, HardDrive, FolderOpen, MoreHorizontal, Pencil, Trash2, Copy } from "lucide-react";
 import { certStatus } from "../lib/certUtils";
+import { normalizeDisplayPath } from "../lib/paths";
 import type { Preset } from "../hooks/usePresets";
 import { Button, IconButton, StatusBadge, Dialog } from "./ui";
 
@@ -58,12 +59,12 @@ export function ProfileCardCompact({ profile, onSelect, onEdit, onDelete, onDupl
             <p className="text-sm font-bold text-slate-800 truncate">{profile.nombre}</p>
             <StatusBadge variant={status.variant} label={status.label} />
           </div>
-          <p className="text-xs text-slate-400 truncate">{profile.certTitular || certName}</p>
+          <p className="text-xs text-slate-600 truncate">{profile.certTitular || certName}</p>
           {profile.carpetaBaseUsuario && (
             <div className="flex items-center gap-1 mt-0.5">
-              <FolderOpen size={9} className="text-slate-300 flex-shrink-0" />
-              <p className="text-[10px] text-slate-400 truncate font-mono">
-                {profile.carpetaBaseUsuario}/Penké Firmas
+              <FolderOpen size={12} className="text-slate-500 flex-shrink-0" aria-hidden />
+              <p className="text-xs text-slate-600 truncate font-mono">
+                {normalizeDisplayPath(`${profile.carpetaBaseUsuario}/Penké Firmas`)}
               </p>
             </div>
           )}

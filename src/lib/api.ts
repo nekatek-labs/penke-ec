@@ -134,13 +134,30 @@ export interface PlacementInfoResponse {
   };
 }
 
+export type EstadoCertificadoVerificacion =
+  | "VALIDO"
+  | "REVOCACION_DESCONOCIDA"
+  | "CADUCADO"
+  | "NO_VIGENTE"
+  | "REVOCADO"
+  | "NO_CONFIABLE";
+
 export interface Firma {
   cedula: string; firmante: string; entidad: string;
   fecha: string; estado: "valida" | "invalida"; razon: string;
   /** Motivo si la firma no es válida o advertencia (p. ej. revocación no consultada). */
   aviso?: string;
+  /** Detalle técnico de cada comprobación (integridad, cadena, vigencia, revocación y sello de tiempo). */
+  integra?: boolean;
+  certificadoEstado?: EstadoCertificadoVerificacion;
+  certificadoDetalle?: string;
+  selloTiempo?: boolean;
 }
-export interface VerificarResponse { firmas: Firma[]; docValido: boolean; }
+export interface VerificarResponse {
+  firmas: Firma[];
+  docValido: boolean;
+  sinCambiosPosteriores?: boolean;
+}
 
 export interface ValidarResponse {
   valido: boolean; cedula: string; nombre: string; apellido: string;

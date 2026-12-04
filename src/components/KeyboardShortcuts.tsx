@@ -6,9 +6,11 @@ import { Dialog } from "./ui";
 export const SECCIONES = [
   { key: "1", to: "/",          label: "Inicio" },
   { key: "2", to: "/firmar",    label: "Firmar PDF" },
-  { key: "3", to: "/verificar", label: "Verificar PDF firmado" },
-  { key: "4", to: "/validar",   label: "Revisar certificado" },
-  { key: "5", to: "/historial", label: "Historial" },
+  { key: "3", to: "/verificar", label: "Verificar firmas" },
+  { key: "4", to: "/historial", label: "Historial" },
+  { key: "5", to: "/perfiles",  label: "Perfiles de firma" },
+  { key: "6", to: "/validar",   label: "Revisar certificado" },
+  { key: "7", to: "/ia",        label: "Conectar con tu IA" },
 ];
 
 const ATAJOS: { teclas: string[]; accion: string }[] = [
@@ -57,7 +59,7 @@ export function KeyboardShortcuts({ open: abierto, onOpenChange }: { open: boole
       <dl className="divide-y divide-slate-100">
         {ATAJOS.map(({ teclas, accion }) => (
           <div key={accion} className="flex items-center justify-between gap-6 py-2.5">
-            <dt className="text-sm text-slate-700">{accion}</dt>
+            <dt className="text-sm text-slate-800">{accion}</dt>
             <dd className="flex gap-1 flex-shrink-0">
               {teclas.map((t) => (
                 <kbd key={t} className="min-w-7 px-2 py-0.5 rounded-md border border-slate-300 bg-slate-50 text-xs font-mono text-slate-800 text-center">

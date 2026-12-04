@@ -5,6 +5,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { DropZone }     from "../DropZone";
 import { PdfThumbnail } from "../PdfThumbnail";
+import { CedulaMask }   from "../CedulaMask";
 import { BatchSignList, type BatchFile } from "../BatchSignList";
 import type { Preset } from "../../hooks/usePresets";
 
@@ -58,41 +59,46 @@ export function StepDocument({
       {/* Header */}
       <div>
         <button onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600 mb-4 transition-colors">
-          <ArrowLeft size={15} /> Mis perfiles
+          className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 mb-4 transition-colors cursor-pointer">
+          <ArrowLeft size={15} aria-hidden /> Cambiar perfil
         </button>
         <h2 ref={headingRef} tabIndex={-1} className="sr-only">Paso 1: Seleccionar documento</h2>
 
         {/* Perfil activo */}
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center justify-between gap-4 flex-wrap">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center justify-between gap-4 flex-wrap">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-slate-800 [overflow-wrap:anywhere]">{profile.nombre}</p>
-            {profile.certTitular && (
-              <p className="text-xs text-slate-600 mt-0.5">
-                {profile.certTitular}
-                {profile.certCedula && <span className="whitespace-nowrap"> · CI {profile.certCedula}</span>}
+            {(profile.certTitular || profile.certCedula) && (
+              <p className="text-sm text-slate-600 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                {profile.certTitular && <span>{profile.certTitular}</span>}
+                {profile.certTitular && profile.certCedula && <span aria-hidden>·</span>}
+                {profile.certCedula && <CedulaMask cedula={profile.certCedula} />}
               </p>
             )}
           </div>
           {/* Toggle modo */}
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5 flex-shrink-0">
+          <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5 flex-shrink-0" role="group" aria-label="Cantidad de documentos">
             <button
+              type="button"
               onClick={() => setBatchMode(false)}
+              aria-pressed={!batchMode}
               className={[
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all",
-                !batchMode ? "bg-blue-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-700",
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer",
+                !batchMode ? "bg-blue-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-800",
               ].join(" ")}
             >
-              <FileText size={12} /> Un documento
+              <FileText size={13} aria-hidden /> Un documento
             </button>
             <button
+              type="button"
               onClick={() => setBatchMode(true)}
+              aria-pressed={batchMode}
               className={[
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all",
-                batchMode ? "bg-blue-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-700",
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer",
+                batchMode ? "bg-blue-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-800",
               ].join(" ")}
             >
-              <Files size={12} /> Varios documentos
+              <Files size={13} aria-hidden /> Varios documentos
             </button>
           </div>
         </div>
@@ -103,14 +109,13 @@ export function StepDocument({
         {!batchMode ? (
           <motion.div key="individual"
             initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }}
-            className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-3">
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-2">
-              <FileText size={13} /> Tu documento
+            className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide flex items-center gap-2">
+              <FileText size={14} aria-hidden /> Documento PDF a firmar
             </label>
             {doc ? (
               <div className="flex gap-4 items-start">
                 <PdfThumbnail ruta={doc} />
-                {/* min-w-0: sin esto un nombre largo ensancha la columna y se sale de la tarjeta */}
                 <div className="flex-1 min-w-0">
                   <DropZone
                     label="Cambiar documento"
@@ -134,9 +139,9 @@ export function StepDocument({
             initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
             className="space-y-3">
             <BatchSignList files={batchFiles} onRemove={removeFile} />
-            <button onClick={addBatchFiles}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/50 text-slate-500 hover:text-blue-600 text-sm font-medium transition-all">
-              <Plus size={15} /> Agregar PDFs al lote
+            <button type="button" onClick={addBatchFiles}
+              className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 hover:bg-blue-50/50 text-slate-700 hover:text-blue-700 text-sm font-medium transition-all cursor-pointer">
+              <Plus size={15} aria-hidden /> Agregar PDFs al lote
             </button>
           </motion.div>
         )}
@@ -144,7 +149,7 @@ export function StepDocument({
 
       {/* Acción */}
       <div className="flex justify-end">
-        <Button onClick={onNext} disabled={!canContinue} size="lg" icon={<ArrowRight size={14} />}>
+        <Button onClick={onNext} disabled={!canContinue} size="lg" icon={<ArrowRight size={14} aria-hidden />}>
           Continuar
         </Button>
       </div>

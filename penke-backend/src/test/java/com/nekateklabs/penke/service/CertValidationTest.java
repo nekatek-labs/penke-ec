@@ -131,6 +131,8 @@ class CertValidationTest {
         assertEquals("CHARLIE ALEXANDER CARDENAS TOLEDO", f.titular().nombre());
         assertEquals("PRUEBA S.A.", f.entidad());
         assertEquals("Aprobado", f.razon());
+        assertFalse(f.selloTiempo(), "Sin TSA externa se reporta selloTiempo=false");
+        assertTrue(r.sinCambiosPosteriores());
         assertTrue(r.documentoValido());
     }
 
@@ -160,6 +162,7 @@ class CertValidationTest {
         Files.write(pdf, "\n1 0 obj\n<< >>\nendobj\n".getBytes(), java.nio.file.StandardOpenOption.APPEND);
         var r = PdfSignatureVerifier.verificar(pdf, pki.anclas());
         assertTrue(r.firmas().get(0).valida(), "La firma en sí sigue intacta");
+        assertFalse(r.sinCambiosPosteriores(), "Se detectan bytes no blancos tras el ByteRange");
         assertFalse(r.documentoValido(), "Pero el documento cambió después de firmarse");
     }
 }

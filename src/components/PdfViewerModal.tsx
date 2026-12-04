@@ -159,6 +159,10 @@ export function PdfViewerModal({
   const [stamps, setStamps] = useState<StampPdfPos[]>(
     () => (initialStamps ?? []).map((s) => ({ pagina: s.pagina, x: s.left, y: s.bottom, scale: s.scale ?? 1 })),
   );
+  // Si el visor propuso automáticamente la esquina inicial sin que el usuario eligiera aún
+  const [isSuggested, setIsSuggested] = useState<boolean>(
+    () => positioning && (!initialStamps || initialStamps.length === 0),
+  );
   const [active, setActive] = useState(0);
   const stamp = stamps[active] ?? null;
 
@@ -391,6 +395,7 @@ export function PdfViewerModal({
     const vb = viewBoxes[pagina - 1];
     if (!p || !vb) return;
     capture(e);
+    setIsSuggested(false);
     const idx = stamps.length ? active : 0;
     const scale = stamp?.scale ?? 1;
     const w = baseW * scale, h = baseH * scale;
@@ -407,6 +412,7 @@ export function PdfViewerModal({
     const p = clientToPdf(s.pagina, e.clientX, e.clientY);
     if (!p) return;
     capture(e);
+    setIsSuggested(false);
     setActive(idx);
     interaction.current = { mode: "move", idx, page: s.pagina, startPdf: p, start: s };
     setInteracting("move");
@@ -418,6 +424,7 @@ export function PdfViewerModal({
     const vp = s && viewports[s.pagina - 1];
     if (!s || !pageEl || !vp) return;
     capture(e);
+    setIsSuggested(false);
     setActive(idx);
     const pr = pageEl.getBoundingClientRect();
     const r = toScreenRect(vp, rectOf(s));
@@ -481,6 +488,7 @@ export function PdfViewerModal({
 
   /** Cambia el tamaño de la firma activa manteniendo su centro y dentro de la página. */
   function resizeBy(delta: number) {
+    setIsSuggested(false);
     setStampAt(active, (prev) => {
       const vb = viewBoxes[prev.pagina - 1];
       if (!vb) return prev;
@@ -491,15 +499,21 @@ export function PdfViewerModal({
     });
   }
 
+  const nextFreePage = useMemo(() => {
+    if (!stamp || !totalPages) return null;
+    const libres = (p: number) => !stamps.some((s) => s.pagina === p);
+    const orden = [currentPage, ...Array.from({ length: totalPages }, (_, i) => ((stamp.pagina + i) % totalPages) + 1)];
+    return orden.find(libres) ?? null;
+  }, [stamp, totalPages, stamps, currentPage]);
+
   /**
    * Otra firma igual a la activa, en la misma posición de otra hoja: la hoja que se
    * está viendo si aún no tiene firma, si no la siguiente libre.
    */
   function addStamp() {
     if (!stamp || !totalPages || stamps.length >= MAX_STAMPS) return;
-    const libres = (p: number) => !stamps.some((s) => s.pagina === p);
-    const orden = [currentPage, ...Array.from({ length: totalPages }, (_, i) => ((stamp.pagina + i) % totalPages) + 1)];
-    const pagina = orden.find(libres);
+    setIsSuggested(false);
+    const pagina = nextFreePage;
     const w = baseW * stamp.scale, h = baseH * stamp.scale;
     const next = pagina
       ? { pagina, scale: stamp.scale, ...clampToPage(stamp.x, stamp.y, viewBoxes[pagina - 1], w, h) }
@@ -511,6 +525,7 @@ export function PdfViewerModal({
   }
 
   function removeStamp(idx: number) {
+    setIsSuggested(false);
     setStamps((prev) => prev.filter((_, i) => i !== idx));
     setActive((a) => Math.max(0, a > idx ? a - 1 : a === idx ? Math.min(a, stamps.length - 2) : a));
   }
@@ -526,6 +541,7 @@ export function PdfViewerModal({
 
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
+        setIsSuggested(false);
         const step = e.shiftKey ? 10 : 1;
         setStampAt(active, (prev) => {
           const vb = viewBoxes[prev.pagina - 1];
@@ -650,42 +666,109 @@ export function PdfViewerModal({
           </div>
         </div>
 
-        {/* ── Barra de ubicación: una instrucción, el tamaño y confirmar ─────── */}
+        {/* ── Barra de ubicación: posición sugerida/consciente, tamaño, lista de firmas y confirmar ─── */}
         {positioning && (
-          <div className="flex items-center justify-between gap-4 px-4 py-2.5 bg-blue-950/60 border-b border-blue-400/20 flex-shrink-0 flex-wrap">
-            <p className="text-sm text-blue-100">
-              Haz clic donde va tu firma. Arrástrala para moverla y usa sus esquinas para cambiar el tamaño.
-            </p>
-            <div className="flex items-center gap-3 flex-shrink-0">
-              {stamp && (
-                <div className="flex items-center gap-1" role="group" aria-label="Tamaño de la firma">
-                  <IconButton aria-label="Reducir la firma" size="sm" onClick={() => resizeBy(-0.05)}
-                    disabled={stamp.scale <= minScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
-                    <Minus size={14} />
-                  </IconButton>
-                  <span className="text-xs text-white tabular-nums w-11 text-center" aria-live="polite"
-                    title={`${ptToCm(baseW * stamp.scale)} × ${ptToCm(baseH * stamp.scale)} cm`}>
-                    {Math.round(stamp.scale * 100)}%
-                  </span>
-                  <IconButton aria-label="Agrandar la firma" size="sm" onClick={() => resizeBy(0.05)}
-                    disabled={stamp.scale >= maxScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
-                    <Plus size={14} />
-                  </IconButton>
-                </div>
-              )}
-              {stamp && (
-                <button onClick={addStamp} disabled={stamps.length >= MAX_STAMPS}
-                  title="Pone la misma firma, en la misma posición, en otra hoja"
-                  className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium text-white bg-white/10 hover:bg-white/20 disabled:opacity-40">
-                  <CopyPlus size={15} aria-hidden /> Otra firma
-                </button>
-              )}
-              <button onClick={handleConfirm} disabled={!stamps.length}
-                className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-semibold">
-                <Check size={15} aria-hidden />
-                {stamps.length > 1 ? `Listo, poner ${stamps.length} firmas` : "Listo, poner aquí"}
-              </button>
+          <div className="px-4 py-2.5 bg-blue-950/75 border-b border-blue-400/25 flex-shrink-0 space-y-2">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <p className="text-sm text-blue-100">
+                {stamps.length === 0
+                  ? "Haz clic sobre la hoja en el lugar exacto donde quieres colocar tu firma."
+                  : isSuggested
+                  ? `Posición sugerida: esquina inferior derecha (página ${stamps[0].pagina}). Haz clic donde va tu firma o arrástrala si este espacio contiene texto.`
+                  : "Arrastra el sello para ajustar su posición o usa sus esquinas para cambiar el tamaño."}
+              </p>
+              <div className="flex items-center gap-2.5 flex-shrink-0 flex-wrap">
+                {stamp && (
+                  <div className="flex items-center gap-1 bg-white/10 rounded-lg px-1 h-9" role="group" aria-label="Tamaño de la firma">
+                    <IconButton aria-label="Reducir la firma" size="sm" onClick={() => resizeBy(-0.05)}
+                      disabled={stamp.scale <= minScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
+                      <Minus size={14} />
+                    </IconButton>
+                    <span className="text-xs text-white tabular-nums px-1.5 text-center" aria-live="polite"
+                      title={`${ptToCm(baseW * stamp.scale)} × ${ptToCm(baseH * stamp.scale)} cm`}>
+                      {Math.round(stamp.scale * 100)}% ({ptToCm(baseW * stamp.scale)}×{ptToCm(baseH * stamp.scale)} cm)
+                    </span>
+                    <IconButton aria-label="Agrandar la firma" size="sm" onClick={() => resizeBy(0.05)}
+                      disabled={stamp.scale >= maxScale} className="text-white hover:bg-blue-500/30 disabled:opacity-30">
+                      <Plus size={14} />
+                    </IconButton>
+                  </div>
+                )}
+                {stamp && (
+                  <button
+                    type="button"
+                    onClick={addStamp}
+                    disabled={stamps.length >= MAX_STAMPS}
+                    title={nextFreePage
+                      ? `Añade una firma del mismo tamaño en la página ${nextFreePage}`
+                      : "Todas las hojas ya tienen firma; duplica el sello en la hoja actual"}
+                    className="flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs sm:text-sm font-medium text-white bg-white/10 hover:bg-white/20 disabled:opacity-40 cursor-pointer"
+                  >
+                    <CopyPlus size={15} aria-hidden />
+                    {nextFreePage
+                      ? (totalPages > 2 ? `Añadir firma en otra página (pág. ${nextFreePage})` : "Añadir firma en otra página")
+                      : "Añadir otra firma en esta hoja"}
+                  </button>
+                )}
+                {isSuggested && stamps.length === 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => { setIsSuggested(false); handleConfirm(); }}
+                    className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold cursor-pointer ring-1 ring-blue-300/60"
+                  >
+                    <Check size={15} aria-hidden /> Aceptar posición sugerida
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleConfirm}
+                    disabled={!stamps.length}
+                    className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-semibold cursor-pointer"
+                  >
+                    <Check size={15} aria-hidden />
+                    {stamps.length > 1 ? `Confirmar ${stamps.length} firmas` : "Confirmar ubicación"}
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Contador y lista de firmas colocadas con opción de saltar y quitar cada una (D07) */}
+            {stamps.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-white/10" role="region" aria-label="Firmas colocadas en el documento">
+                <span className="text-xs font-medium text-blue-200">
+                  {stamps.length === 1 ? "1 firma colocada:" : `${stamps.length} firmas colocadas:`}
+                </span>
+                {stamps.map((s, idx) => {
+                  const selected = idx === active;
+                  return (
+                    <span
+                      key={`${s.pagina}-${idx}`}
+                      className={[
+                        "inline-flex items-center gap-1 rounded-md text-xs font-medium transition-colors",
+                        selected ? "bg-blue-600 text-white" : "bg-white/10 text-blue-100 hover:bg-white/20",
+                      ].join(" ")}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => { setActive(idx); scrollToStamp(s); }}
+                        className="px-2 py-1 cursor-pointer"
+                      >
+                        Firma {idx + 1} · Pág. {s.pagina}{isSuggested && idx === 0 ? " (sugerida)" : ""}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeStamp(idx)}
+                        aria-label={`Quitar firma ${idx + 1} de la página ${s.pagina}`}
+                        title="Quitar esta firma"
+                        className="px-1.5 py-1 hover:bg-red-500/80 hover:text-white rounded-r-md cursor-pointer"
+                      >
+                        <X size={12} aria-hidden />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -774,6 +857,12 @@ export function PdfViewerModal({
                             {estampado
                               ? <StampPreview width={r.width} height={r.height} titular={titular} />
                               : <div className="w-full h-full bg-blue-500/20" />}
+
+                            {positioning && isSuggested && idx === 0 && (
+                              <span className="absolute -top-6 right-0 whitespace-nowrap text-[11px] font-semibold text-blue-100 bg-blue-900/95 border border-blue-400/50 px-2 py-0.5 rounded shadow pointer-events-none">
+                                Posición sugerida · revisa que esté libre
+                              </span>
+                            )}
 
                             {positioning && esActiva && handles.map((c) => (
                               <span

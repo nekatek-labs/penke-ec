@@ -79,7 +79,7 @@ export function PdfThumbnail({ ruta, onClick }: Props) {
         </div>
       )}
       {estado === "lista" && pages > 0 && (
-        <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded">
+        <span className="absolute bottom-1 right-1 bg-slate-900/80 text-white text-xs font-medium px-1.5 py-0.5 rounded">
           {pages} pág.
         </span>
       )}

@@ -14,7 +14,9 @@ import java.util.Map;
 
 /**
  * POST /verificar { rutaDocumento }
- * → { firmas: [{ cedula, firmante, entidad, fecha, estado, razon, aviso }], docValido }
+ * → { firmas: [{ cedula, firmante, entidad, fecha, estado, razon, aviso,
+ *                integra, certificadoEstado, certificadoDetalle, selloTiempo }],
+ *     docValido, sinCambiosPosteriores }
  */
 public class VerificarRoute implements Handler {
 
@@ -43,16 +45,24 @@ public class VerificarRoute implements Handler {
         List<Map<String, Object>> firmas = new ArrayList<>();
         for (PdfSignatureVerifier.Firma f : resultado.firmas()) {
             Map<String, Object> firma = new HashMap<>();
-            firma.put("cedula",   f.titular().cedula());
-            firma.put("firmante", f.titular().nombre());
-            firma.put("entidad",  f.entidad());
-            firma.put("fecha",    f.fecha() != null ? sdf.format(f.fecha()) : "-");
-            firma.put("estado",   f.valida() ? "valida" : "invalida");
-            firma.put("razon",    f.razon());
-            firma.put("aviso",    f.aviso());
+            firma.put("cedula",             f.titular().cedula());
+            firma.put("firmante",           f.titular().nombre());
+            firma.put("entidad",            f.entidad());
+            firma.put("fecha",              f.fecha() != null ? sdf.format(f.fecha()) : "-");
+            firma.put("estado",             f.valida() ? "valida" : "invalida");
+            firma.put("razon",              f.razon());
+            firma.put("aviso",              f.aviso());
+            firma.put("integra",            f.integra());
+            firma.put("certificadoEstado",  f.certificado().estado().name());
+            firma.put("certificadoDetalle", f.certificado().detalle());
+            firma.put("selloTiempo",        f.selloTiempo());
             firmas.add(firma);
         }
 
-        ctx.json(Map.of("firmas", firmas, "docValido", resultado.documentoValido()));
+        ctx.json(Map.of(
+            "firmas", firmas,
+            "docValido", resultado.documentoValido(),
+            "sinCambiosPosteriores", resultado.sinCambiosPosteriores()
+        ));
     }
 }
