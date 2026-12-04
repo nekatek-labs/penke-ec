@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.17] — 2026-12-03
+
+### Más claridad antes y después de firmar
+- Antes de firmar ahora ves la miniatura real de la página con tu sello puesto en su lugar exacto, su tamaño en centímetros y un botón para cambiar la posición o la carpeta de destino.
+- En el visor, la posición inicial en la esquina inferior derecha se marca como sugerida para que revises que no tape texto; también ves la lista de firmas colocadas y puedes añadir firmas en otras páginas o quitarlas una por una.
+- Al terminar de firmar puedes comprobar el PDF ahí mismo con "Verificar ahora".
+- El asistente suma "Cancelar firma" con aviso si ya habías avanzado.
+
+### Privacidad visual y verificación detallada
+- Tu número de cédula o RUC ya no queda expuesto entero en pantalla: se muestran solo los últimos 4 dígitos y un botón para verlo completo cuando lo necesites.
+- "Verificar PDF firmado" ahora explica punto por punto qué se comprobó (integridad, cadena de confianza, vigencia al firmar, revocación en línea y sello de tiempo) e indica cuándo una consulta no pudo completarse.
+
+### Navegación, perfiles e IA
+- Menú lateral organizado por grupos, con acceso directo a "Perfiles de firma" y atajos de teclado `Alt+1` a `Alt+7`.
+- Crear un perfil separa lo obligatorio de lo opcional, sin precargar una ciudad que no elegiste.
+- "Conectar con tu IA" muestra junto a cada botón qué recibe la IA, incluye un ejemplo listo para probar y agrupa aparte la configuración manual.
+- Mejor contraste y etiquetas visibles en las acciones de Inicio e Historial ("Ver en Penké", "Abrir en lector PDF", "Verificar", "Compartir" y "Mostrar en carpeta").
+
 ## [1.0.16] — 2026-12-03
 
 ### Marca nueva
