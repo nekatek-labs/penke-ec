@@ -41,12 +41,20 @@ public class VerificationRegistry {
 
     private final String baseUrl;
     private final Path colaDir;
-    private final HttpClient http;
+    private HttpClient http;
 
     public VerificationRegistry(String baseUrl, Path colaDir) {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.colaDir = colaDir;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    }
+
+    /**
+     * Se crea al primer envío, no al arrancar: construir el HttpClient abre un Selector (pipe por
+     * loopback), que falla en entornos que bloquean sockets locales y tumbaba todo el servidor MCP.
+     */
+    private synchronized HttpClient http() {
+        if (http == null) http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        return http;
     }
 
     /** PENKE_VERIFY_BASE permite apuntar a un servidor local en pruebas. */
@@ -121,7 +129,7 @@ public class VerificationRegistry {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                 .build();
-            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> res = http().send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() == 201 || res.statusCode() == 409) return true;
             if (res.statusCode() == 422 || res.statusCode() == 400) {
                 // El servidor rechazó el contenido: reintentar no lo arreglará

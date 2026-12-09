@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.18] — 2026-12-09
+
+### Conexión con la IA
+- Arreglado: el servidor MCP de Penké se cerraba al arrancar en entornos que bloquean sockets locales (error "Unable to establish loopback connection"), por lo que Claude y otras IAs no lograban conectarse. El cliente de verificación ahora se crea solo al enviar, y si no se puede, el registro queda en cola.
+
 ## [1.0.17] — 2026-12-03
 
 ### Más claridad antes y después de firmar
